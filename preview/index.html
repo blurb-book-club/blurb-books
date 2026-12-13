@@ -491,9 +491,28 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           <input id="rtitle" class="field" maxlength="120" autocomplete="off">
         </div>
         <div class="stack" style="gap:6px">
-          <label for="rauthor" class="flabel">Author <span class="muted">(optional)</span></label>
+          <label for="rauthor" class="flabel">Author</label>
           <input id="rauthor" class="field" maxlength="80" autocomplete="off">
         </div>
+
+        <!-- The same bargain the review composer makes: show what was
+             found and let the writer accept or refuse it. Never rewrite
+             silently -- a title-only search for "Chess" returns Bobby
+             Fischer, not Zweig, and a page that quietly corrected that
+             would be confidently wrong. -->
+        <div class="coverpick" id="recpick" style="grid-column:1/-1" hidden>
+          <div id="recprev"></div>
+          <div class="stack" style="gap:7px">
+            <span class="flabel" id="recwhat" style="margin:0"></span>
+            <div class="btns">
+              <button class="btn ghost" type="button" id="recnext"
+                style="padding:8px 16px;font-size:.78rem" hidden>not this one?</button>
+              <button class="btn ghost" type="button" id="recmine"
+                style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
+            </div>
+          </div>
+        </div>
+
         <div class="row" style="grid-column:1/-1">
           <button class="btn" id="recbtn" type="submit">Recommend it</button>
         </div>
@@ -2551,9 +2570,10 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     return out;
   }
 
-  /* One list, both profiles. Read only on purpose: taking a
-     recommendation back happens on Our Recs, where it was made, and two
-     copies of a destructive control are two chances to drift apart. */
+  /* One list, both profiles, and on your own it can be undone from
+     here. Both this and the list on Our Recs call the same
+     unrecommend(), so there are two doors onto one room rather than
+     two implementations to drift apart. */
   /* Three, and a way to see the rest. A profile is a glance, and a
      reader with forty recommendations should not push everything else
      off the screen -- but the rest are one press away, never gone. */
@@ -2597,6 +2617,18 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         m.textContent = others === 1 ? "1 other recommends it"
                                      : others + " others recommend it";
         li.appendChild(m);
+      }
+
+      /* Only on your own, and only when signed in. The control sits
+         where the thing it removes is, which is the whole reason it
+         moved here from Our Recs. */
+      if (uid && r.user_id === uid) {
+        var x = document.createElement("button");
+        x.type = "button";
+        x.className = "xbtn";
+        x.textContent = "take it back";
+        x.addEventListener("click", function(){ x.disabled = true; unrecommend(r.id); });
+        li.appendChild(x);
       }
       ul.appendChild(li);
     });
@@ -2651,6 +2683,75 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     });
   }
 
+  /* ---------- naming the book ----------
+     Open Library has no fuzzy matching: one wrong letter in the title
+     OR the author and the search returns nothing at all. That is the
+     whole duplicate problem, because what gets stored is what gets
+     counted, and "Piranessi" counts as its own book forever.
+
+     So the lookup tries title and author together, then the title on
+     its own -- a mistyped author is the commoner slip, and a title
+     alone usually resolves and brings the right author back with it.
+     What it finds is offered, never applied: a title-only search for
+     "Chess" returns Bobby Fischer, not Zweig, so a page that quietly
+     corrected it would be confidently wrong. */
+  var recList = [], recIx = 0, recPicked = null, recFor = "", recTimer = null, recOwn = false;
+
+  function findBooksLoose(title, author){
+    return findBooks(title, author).then(function(list){
+      if ((list && list.length) || !author) return list;
+      return findBooks(title, "");
+    });
+  }
+
+  function drawRecPick(){
+    var box = $("recpick"), prev = $("recprev"), what = $("recwhat");
+    if (!box) return;
+    prev.textContent = "";
+    box.hidden = false;
+
+    if (recOwn || !recList.length) {
+      recPicked = null;
+      prev.appendChild(blankCover({ t: ($("rtitle").value || "").trim() }));
+      what.textContent = recList.length
+        ? "Going up exactly as you typed it."
+        : "No book found by that name. Check the spelling \u2014 or press Recommend again to add it as typed.";
+      $("recnext").hidden = !recList.length;
+      $("recmine").hidden = true;
+      return;
+    }
+
+    var m = recList[recIx % recList.length];
+    recPicked = m;
+    prev.appendChild(coverEl({ c:m.c, t:m.t }));
+    what.textContent = m.t + (m.a ? " \u2014 " + m.a : "");
+    $("recnext").hidden = recList.length < 2;
+    $("recmine").hidden = false;
+  }
+
+  function lookUpRec(){
+    var t = ($("rtitle").value || "").trim(), a = ($("rauthor").value || "").trim();
+    var key = t + "\u0000" + a;
+    if (!t) { $("recpick").hidden = true; recList = []; recPicked = null; recFor = ""; return; }
+    if (key === recFor) return;
+    recFor = key; recOwn = false;
+    findBooksLoose(t, a).then(function(list){
+      if (recFor !== key) return;          /* they kept typing */
+      recList = list || []; recIx = 0;
+      drawRecPick();
+    });
+  }
+  function recSoon(){ clearTimeout(recTimer); recTimer = setTimeout(lookUpRec, 600); }
+
+  if ($("rtitle"))  $("rtitle").addEventListener("input", recSoon);
+  if ($("rauthor")) $("rauthor").addEventListener("input", recSoon);
+  if ($("recnext")) $("recnext").addEventListener("click", function(){
+    recOwn = false; recIx++; drawRecPick();
+  });
+  if ($("recmine")) $("recmine").addEventListener("click", function(){
+    recOwn = true; drawRecPick();
+  });
+
   var recForm = $("recform");
   if(recForm) recForm.addEventListener("submit", function(e){
     e.preventDefault();
@@ -2658,36 +2759,47 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     var t = ($("rtitle").value || "").trim(), a = ($("rauthor").value || "").trim();
     if(!uid){ msg.textContent = "Sign in first."; return; }
     if(!t){ msg.textContent = "Which book?"; $("rtitle").focus(); return; }
+    if(!a){ msg.textContent = "And who wrote it? The author is what keeps two people recommending the same book from becoming two books."; $("rauthor").focus(); return; }
     if(recBusy) return;
 
-    /* Caught here as well as by the unique index, so the common case
-       gets a sentence instead of a database error. */
+    /* What actually gets stored: the match when one was accepted, the
+       typed text when it was not. Two people who accept the same match
+       store the same words, which is the point. */
+    var useT = (recPicked && !recOwn) ? recPicked.t : t;
+    var useA = (recPicked && !recOwn) ? (recPicked.a || a) : a;
+    var cover = (recPicked && !recOwn && recPicked.c) ? String(recPicked.c) : null;
+
+    /* Nothing found and not yet confirmed: say so and let the next
+       press mean "yes, really". Obscure books exist; so do typos, and
+       this costs one press to tell them apart. */
+    if (!recPicked && !recOwn) {
+      recOwn = true;
+      drawRecPick();
+      msg.textContent = "No book found by that name. Check the spelling, or press Recommend it again to add it as you typed it.";
+      return;
+    }
+
     var already = recRows.some(function(r){
-      return r.user_id === uid && recKey(r.title, r.author) === recKey(t, a);
+      return r.user_id === uid && recKey(r.title, r.author) === recKey(useT, useA);
     });
     if(already){ msg.textContent = "You have already recommended that one."; return; }
 
     recBusy = true; btn.disabled = true; msg.textContent = "Adding it\u2026";
-    /* The jacket is looked up once, here, and stored with the row --
-       the same bargain the shelf makes. */
-    findBooks(t, a).then(function(list){
-      /* findBooks returns its own shape -- {c,t,a} -- not Open Library's.
-         Reading .cover_i here saved every recommendation without a
-         jacket, silently, because undefined is a perfectly good null. */
-      var cover = (list && list.length && list[0].c) ? String(list[0].c) : null;
-      return SB.from("recommendations")
-        .insert({ user_id:uid, title:t.slice(0,120), author:(a ? a.slice(0,80) : null), cover_id:cover });
-    }).then(function(res){
-      if(res && res.error) return Promise.reject(res.error);
-      msg.textContent = "Added. Thank you.";
-      recForm.reset();
-      setTimeout(function(){ if(msg.textContent === "Added. Thank you.") msg.textContent = ""; }, 4000);
-      return loadRecs();
-    }).then(null, function(err){
-      msg.textContent = failMsg(err);
-    }).then(function(){
-      recBusy = false; btn.disabled = false;
-    });
+    SB.from("recommendations")
+      .insert({ user_id:uid, title:useT.slice(0,120), author:useA.slice(0,80), cover_id:cover })
+      .then(function(res){
+        if(res && res.error) return Promise.reject(res.error);
+        msg.textContent = (useT.toLowerCase() !== t.toLowerCase() || useA.toLowerCase() !== a.toLowerCase())
+          ? "Added as " + useT + " \u2014 " + useA + "."
+          : "Added. Thank you.";
+        recForm.reset();
+        recList = []; recPicked = null; recFor = ""; recOwn = false;
+        $("recpick").hidden = true;
+        setTimeout(function(){ if(msg.textContent.indexOf("Added") === 0) msg.textContent = ""; }, 5000);
+        return loadRecs();
+      }, function(err){ return Promise.reject(err); })
+      .then(null, function(err){ msg.textContent = failMsg(err); })
+      .then(function(){ recBusy = false; btn.disabled = false; });
   });
 
   /* ---------- start ---------- */
