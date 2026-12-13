@@ -798,7 +798,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         </div>
         <div class="stack" style="gap:10px" id="urecwrap" hidden>
           <div class="row" style="justify-content:space-between">
-            <h2 class="h3" id="urechead"></h2>
+            <h2 class="h2" style="font-size:1.5rem" id="urechead"></h2>
             <span class="muted" id="ureccount"></span>
           </div>
           <ul id="urecs" class="shelf"></ul>
@@ -858,9 +858,9 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         <!-- Inside the identity card rather than a section of its own.
              What somebody pushes is part of who they are here, and the
              heading carries their name so it reads as theirs. -->
-        <div class="stack" style="gap:10px">
+        <div class="stack" style="gap:10px;padding-top:4px">
           <div class="row" style="justify-content:space-between">
-            <h2 class="h3" id="prechead">Your Recs</h2>
+            <h2 class="h2" style="font-size:1.5rem" id="prechead">Your Recs</h2>
             <span class="muted" id="preccount"></span>
           </div>
           <ul id="precs" class="shelf"></ul>
@@ -2401,7 +2401,9 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 
   function loadRecs(){
     if(!SB) return Promise.resolve();
-    return SB.from("recommendations").select("id,user_id,title,author,cover_id")
+    return SB.from("recommendations")
+      .select("id,user_id,title,author,cover_id,created_at")
+      .order("created_at", { ascending:false })
       .then(function(res){
         recRows = (res.error || !res.data) ? [] : res.data;
         paintRecs();
@@ -2512,12 +2514,23 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   /* One list, both profiles. Read only on purpose: taking a
      recommendation back happens on Our Recs, where it was made, and two
      copies of a destructive control are two chances to drift apart. */
+  /* Three, and a way to see the rest. A profile is a glance, and a
+     reader with forty recommendations should not push everything else
+     off the screen -- but the rest are one press away, never gone. */
+  var RECS_SHOWN = 3;
+  var recOpen = {};          /* list id -> showing all of them */
+
   function paintRecsOf(who, ulId, countId, emptyId, wrapId){
     var ul = $(ulId);
     if (!ul) return;
     var count = countId && $(countId), empty = emptyId && $(emptyId), wrap = wrapId && $(wrapId);
 
     var mineRows = recRows.filter(function(r){ return r.user_id === who; });
+    /* The query already asks for newest first; this keeps it true even
+       if the rows ever arrive from somewhere that does not. */
+    mineRows.sort(function(a, b){
+      return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
+    });
     var counts = recCounts();
 
     if (wrap) wrap.hidden = !mineRows.length;
@@ -2525,8 +2538,11 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     if (count) count.textContent = mineRows.length
       ? mineRows.length + (mineRows.length === 1 ? " book" : " books") : "";
 
+    var open = !!recOpen[ulId];
+    var shown = open ? mineRows : mineRows.slice(0, RECS_SHOWN);
+
     ul.textContent = "";
-    mineRows.forEach(function(r){
+    shown.forEach(function(r){
       var li = document.createElement("li");
 
       var t = document.createElement("span");
@@ -2544,6 +2560,31 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       }
       ul.appendChild(li);
     });
+
+    /* The toggle is built here rather than sitting in the markup,
+       because it must not exist at all when there is nothing behind
+       it: a "show all 3" under three books is a button that lies. */
+    var moreId = ulId + "-more";
+    var old = $(moreId);
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    if (mineRows.length > RECS_SHOWN) {
+      var row = document.createElement("div");
+      row.id = moreId;
+      row.className = "row";
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn ghost";
+      b.style.cssText = "padding:7px 16px;font-size:.78rem";
+      b.textContent = open ? "Show fewer"
+                           : "Show all " + mineRows.length;
+      b.addEventListener("click", function(){
+        recOpen[ulId] = !open;
+        paintRecsOf(who, ulId, countId, emptyId, wrapId);
+      });
+      row.appendChild(b);
+      if (ul.parentNode) ul.parentNode.insertBefore(row, ul.nextSibling);
+    }
   }
 
   function recsHeading(b, mine){
