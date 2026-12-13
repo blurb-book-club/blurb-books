@@ -318,8 +318,23 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   border:2.5px solid var(--rule);background:var(--card);color:var(--ink);
   border-radius:50%;transition:transform .18s ease,background .15s ease}
 .star[data-on="1"]{background:var(--hi);color:var(--ink-deep)}
+/* Half a star is half the button filled, which says what it is without
+   needing a glyph that half the world's fonts do not have. */
+.star[data-on="half"]{background:linear-gradient(to right,var(--hi) 0 50%,var(--card) 50% 100%);
+  color:var(--ink-deep)}
 .star:hover{transform:scale(1.07)}
-.rating{font-size:1.02rem;color:var(--ink);letter-spacing:.14em;line-height:1}
+
+.rating{font-size:1.02rem;color:var(--ink);letter-spacing:.14em;line-height:1;
+  display:inline-flex;gap:.14em}
+/* Each star is an outline with a filled one laid over it. A half is the
+   same filled star clipped down the middle -- no half-star character
+   exists that renders the same way everywhere, and a fraction drawn as
+   "3.5" next to five symbols reads as two different ratings. */
+.rating .s{position:relative;display:inline-block;width:1em;height:1em;line-height:1}
+.rating .s::before{content:"\2606";position:absolute;inset:0}
+.rating .s.full::before{content:"\2605"}
+.rating .s.half::after{content:"\2605";position:absolute;left:0;top:0;
+  width:50%;overflow:hidden;white-space:nowrap}
 .byline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
 .byline img{width:34px;height:34px;display:block;background:var(--ink-soft);
   border:2.2px solid var(--rule);border-radius:50%}
@@ -652,6 +667,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           <div class="stack" style="gap:8px">
             <span class="flabel" id="starlabel">How was it?</span>
             <div id="stars" class="stars" role="radiogroup" aria-labelledby="starlabel"></div>
+            <span class="muted" style="font-size:.84rem">Press the left half of a star for a half star.</span>
           </div>
           <div class="stack" style="gap:6px">
             <label for="vbody" class="flabel">Your review</label>
@@ -1043,21 +1059,49 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     b.setAttribute("aria-label",n+" out of 5");
     b.setAttribute("data-on","0");
     b.textContent="★";
-    b.addEventListener("click",function(){ setStars(n); });
+    /* Which half was pressed decides whether it is n or n-0.5. A
+       keyboard press has no coordinates -- detail is 0 -- and gives the
+       whole star, because there is no left half of a Return key. */
+    b.addEventListener("click",function(ev){
+      var whole = true;
+      if (ev.detail > 0) {
+        var r = b.getBoundingClientRect();
+        whole = (ev.clientX - r.left) > r.width / 2;
+      }
+      setStars(whole ? n : n - 0.5);
+    });
     starsEl.appendChild(b); starBtns.push(b);
   })(i);
 
   function setStars(n){
     stars=n;
     starBtns.forEach(function(b,idx){
-      b.setAttribute("data-on", idx<n ? "1" : "0");
-      b.setAttribute("aria-checked", idx===n-1 ? "true" : "false");
+      /* idx is 0-based, so star idx covers the range (idx, idx+1]. */
+      var state = n >= idx + 1 ? "1" : (n >= idx + 0.5 ? "half" : "0");
+      b.setAttribute("data-on", state);
+      b.setAttribute("aria-checked", state !== "0" && n < idx + 1.5 ? "true" : "false");
     });
+    var lab = $("starlabel");
+    if (lab) lab.textContent = n ? "How was it? " + ratingWords(n) : "How was it?";
   }
-  function starText(n){
-    n=Math.max(0,Math.min(5,parseInt(n,10)||0));
-    var out=""; for(var k=0;k<5;k++) out += (k<n ? "★" : "☆");
-    return out;
+
+  function ratingWords(n){
+    return (Math.round(n * 2) / 2) + " out of 5";
+  }
+
+  /* Five outlines with filled ones laid over them, so a half is a
+     clipped star rather than a character the font may not have. */
+  function fillRating(el, value){
+    var n = Math.max(0, Math.min(5, parseFloat(value) || 0));
+    n = Math.round(n * 2) / 2;
+    el.textContent = "";
+    for (var k = 0; k < 5; k++) {
+      var sp = document.createElement("span");
+      sp.className = "s" + (n >= k + 1 ? " full" : (n >= k + 0.5 ? " half" : ""));
+      el.appendChild(sp);
+    }
+    el.setAttribute("aria-label", ratingWords(n));
+    return el;
   }
 
 
@@ -1323,8 +1367,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       if(r.it.s){
         rt = document.createElement("span");
         rt.className = "rating";
-        rt.textContent = starText(r.it.s);
-        rt.setAttribute("aria-label", (parseInt(r.it.s,10)||0) + " out of 5");
+        fillRating(rt, r.it.s);
       }
       var h = document.createElement("h3");
       h.className = "h3";
@@ -1485,8 +1528,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       if (it.s) {
         rt = document.createElement("span");
         rt.className = "rating";
-        rt.textContent = starText(it.s);
-        rt.setAttribute("aria-label", (parseInt(it.s,10)||0) + " out of 5");
+        fillRating(rt, it.s);
       }
       var h = document.createElement("h3");
       h.className = "h3";
@@ -1619,8 +1661,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       if (it.s) {
         rt = document.createElement("span");
         rt.className = "rating";
-        rt.textContent = starText(it.s);
-        rt.setAttribute("aria-label", (parseInt(it.s,10)||0) + " out of 5");
+        fillRating(rt, it.s);
       }
 
       var h = document.createElement("h3");
@@ -1729,8 +1770,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       if(r.it.s){
         rt=document.createElement("span");
         rt.className="rating";
-        rt.textContent=starText(r.it.s);
-        rt.setAttribute("aria-label", (parseInt(r.it.s,10)||0)+" out of 5");
+        fillRating(rt, r.it.s);
       }
 
       var h=document.createElement("h3");
