@@ -796,6 +796,14 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
             <div class="byline"><span class="muted" id="ustats"></span></div>
           </div>
         </div>
+        <div class="stack" style="gap:10px" id="urecwrap" hidden>
+          <div class="row" style="justify-content:space-between">
+            <h2 class="h3" id="urechead"></h2>
+            <span class="muted" id="ureccount"></span>
+          </div>
+          <ul id="urecs" class="shelf"></ul>
+        </div>
+
         <div class="row" id="urow"></div>
       </section>
 
@@ -808,13 +816,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         <p class="muted" id="uempty" hidden>Nothing on it yet.</p>
       </section>
 
-      <section class="stack" style="gap:16px" id="urecwrap" hidden>
-        <div class="row" style="justify-content:space-between">
-          <h2 class="h2" style="font-size:1.6rem">Books they recommend</h2>
-          <span class="muted" id="ureccount"></span>
-        </div>
-        <ul id="urecs" class="shelf"></ul>
-      </section>
 
       <section class="stack" style="gap:16px" id="ufolwrap" hidden>
         <div class="row" style="justify-content:space-between">
@@ -853,6 +854,21 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           </div>
         </div>
         <p class="note" id="prec" hidden></p>
+
+        <!-- Inside the identity card rather than a section of its own.
+             What somebody pushes is part of who they are here, and the
+             heading carries their name so it reads as theirs. -->
+        <div class="stack" style="gap:10px">
+          <div class="row" style="justify-content:space-between">
+            <h2 class="h3" id="prechead">Your Recs</h2>
+            <span class="muted" id="preccount"></span>
+          </div>
+          <ul id="precs" class="shelf"></ul>
+          <p class="muted" id="precempty" hidden>
+            Nothing yet. <a href="#recs">Our Recs</a> is where you push one.
+          </p>
+        </div>
+
         <div class="row">
           <a class="btn" href="#blurb">Write a review</a>
           <button class="btn ghost" id="psignout" type="button">Sign out</button>
@@ -894,20 +910,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         </p>
       </section>
 
-      <!-- Kept apart from the shelf above, because they are not the same
-           thing: a review is what you thought, a recommendation is a
-           push. Listed rather than carded, so the difference is visible
-           before anybody reads a word. -->
-      <section class="stack" style="gap:16px">
-        <div class="row" style="justify-content:space-between">
-          <h2 class="h2" style="font-size:1.6rem">Books you recommend</h2>
-          <span class="muted" id="preccount"></span>
-        </div>
-        <ul id="precs" class="shelf"></ul>
-        <p class="muted" id="precempty" hidden>
-          None yet. <a href="#recs">Our Recs</a> is where you push one.
-        </p>
-      </section>
     </div>
 
   </div>
@@ -1511,6 +1513,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     });
 
     paintRecsOf(r.id, "urecs", "ureccount", null, "urecwrap");
+    $("urechead").textContent = recsHeading(r.b, false);
 
     /* ---------- who they follow ----------
        Read from the same follows table everyone can read. Only the
@@ -1602,6 +1605,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 
     paintFollowing();
     paintRecsOf(uid, "precs", "preccount", "precempty", null);
+    $("prechead").textContent = recsHeading(mine.b, true);
 
     var list = $("pitems");
     list.textContent = "";
@@ -2540,6 +2544,15 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       }
       ul.appendChild(li);
     });
+  }
+
+  function recsHeading(b, mine){
+    var who = b && b.user ? b.user : (b && b.name ? b.name : "");
+    if (!who) return mine ? "Your Recs" : "Their Recs";
+    /* No cleverness about names ending in s. Picking between Thomas's
+       and Thomas' is an argument, and the apostrophe-s form is the one
+       that never looks like a typo. */
+    return who + "\u2019s Recs";
   }
 
   function unrecommend(id){
