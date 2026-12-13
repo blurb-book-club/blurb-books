@@ -367,7 +367,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 /* ---------- recommendations ----------
    The count is the point of the page, so it is the loudest thing on
    the card: a number, then the word, then the book. */
-.recpanel{display:flex;flex-direction:column;gap:14px}
 .recform{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;align-items:end}
 @media (max-width:620px){.recform{grid-template-columns:1fr}}
 .reccount{display:inline-flex;align-items:baseline;gap:6px;font-family:var(--body);
@@ -631,6 +630,17 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
             style="padding:10px 24px;font-size:.82rem">sign out</button>
         </div>
 
+
+        <!-- Two things you can do with a book, offered side by side
+             rather than in two boxes on two parts of the page. They
+             are the same gesture at different lengths: one says what
+             you thought, the other just says read this. -->
+        <div class="row" id="whatnow">
+          <button class="btn" id="tabreview" type="button" aria-pressed="true">Write a review</button>
+          <button class="btn ghost" id="tabrec" type="button" aria-pressed="false">Just recommend it</button>
+        </div>
+        <p class="muted" id="whatnownote" style="margin:0">A book you have read and want to say something about.</p>
+
         <form id="revform" class="stack" novalidate>
           <div class="grid g2" style="gap:14px">
             <div class="stack" style="gap:6px">
@@ -671,21 +681,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           </div>
           <p class="note" id="revmsg" role="status"></p>
         </form>
-      </div>
-    </section>
-
-    <!-- ---------- what the club pushed ----------
-         One member, one push, one book. The counting is done over the
-         recommendations table rather than kept as a running total on
-         the book, because a total is a second copy of the truth and
-         the two drift. -->
-    <section class="card minw recpanel" id="recpanel">
-      <h2 class="h2" style="font-size:1.55rem">Recommend a book</h2>
-
-      <p class="muted" id="recguest" hidden>
-        <a href="#join">Join Blurb</a> or sign back in, and you can recommend your favourite books to others.
-      </p>
-      <p class="muted" style="margin:0">A book you want to push, without writing a review of it.</p>
 
       <form id="recform" class="recform" novalidate hidden>
         <div class="stack" style="gap:6px">
@@ -720,10 +715,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         </div>
         <p class="note" id="recmsg" role="status" style="grid-column:1/-1"></p>
       </form>
-
-      <div class="stack" style="gap:10px" id="recmine" hidden>
-        <span class="flabel" style="margin:0">Books you have recommended</span>
-        <ul class="shelf" id="recminelist"></ul>
       </div>
     </section>
 
@@ -2172,6 +2163,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     $("coverpick").hidden = true;
 
     composerMode();
+    showComposerTab("review");
     revMsg.textContent = "";
     location.hash = "#blurb";
     setTimeout(function(){ vTitle.focus(); vTitle.scrollIntoView({block:"center"}); }, 120);
@@ -2649,35 +2641,14 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
                 .sort(function(a,b){ return b.n - a.n || a.title.localeCompare(b.title); });
   }
 
+  /* Whether you can write at all is the composer's business now -- it
+     only appears to a signed-in member with a shelf -- so this is left
+     with one job: the club's list on Our Recs. The list of what you
+     have pushed lives on your profile, where your reviews are. */
   function paintRecs(){
-    var panel=$("recpanel"), guest=$("recguest"), form=$("recform"),
-        club=$("recclub"), grid=$("recclubgrid"), note=$("recclubnote"),
-        house=$("housepicks"), houseNote=$("housenote"),
-        minewrap=$("recmine"), minelist=$("recminelist");
-    if(!panel) return;
-
-    if(guest) guest.hidden = !!uid;
-    if(form)  form.hidden  = !uid;
-
-    /* ---------- what you have pushed, and how to take it back ---------- */
-    if(minewrap && minelist){
-      var mineRows = recRows.filter(function(r){ return uid && r.user_id === uid; });
-      minewrap.hidden = !mineRows.length;
-      minelist.textContent = "";
-      mineRows.forEach(function(r){
-        var li = document.createElement("li");
-        var t = document.createElement("span");
-        t.className = "t";
-        t.textContent = r.title + (r.author ? " \u2014 " + r.author : "");
-        li.appendChild(t);
-        var x = document.createElement("button");
-        x.type = "button"; x.className = "xbtn";
-        x.textContent = "take it back";
-        x.addEventListener("click", function(){ unrecommend(r.id); });
-        li.appendChild(x);
-        minelist.appendChild(li);
-      });
-    }
+    var club=$("recclub"), grid=$("recclubgrid"), note=$("recclubnote"),
+        house=$("housepicks"), houseNote=$("housenote");
+    if(!grid) return;
 
     /* ---------- the club's list, once there is one ---------- */
     var tally = recTally();
@@ -2963,6 +2934,31 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   if ($("recmine")) $("recmine").addEventListener("click", function(){
     recOwn = true; drawRecPick();
   });
+
+  /* ---------- review, or just a recommendation ----------
+     One box under your shelf, two things it can be. Switching is a
+     display change and nothing else: whatever is half-typed in the
+     other form is still there when you come back, because nothing is
+     cleared and nothing is submitted by moving between them. */
+  function showComposerTab(which){
+    var rev = $("revform"), rec = $("recform"),
+        tr = $("tabreview"), tc = $("tabrec"), note = $("whatnownote");
+    if (!rev || !rec) return;
+    var reviewing = which !== "rec";
+
+    rev.hidden = !reviewing;
+    rec.hidden = reviewing;
+    if (tr) { tr.className = reviewing ? "btn" : "btn ghost";
+              tr.setAttribute("aria-pressed", reviewing ? "true" : "false"); }
+    if (tc) { tc.className = reviewing ? "btn ghost" : "btn";
+              tc.setAttribute("aria-pressed", reviewing ? "false" : "true"); }
+    if (note) note.textContent = reviewing
+      ? "A book you have read and want to say something about."
+      : "A book you want to push, without writing a review of it.";
+  }
+
+  if ($("tabreview")) $("tabreview").addEventListener("click", function(){ showComposerTab("review"); });
+  if ($("tabrec"))    $("tabrec").addEventListener("click", function(){ showComposerTab("rec"); });
 
   var recForm = $("recform");
   if(recForm) recForm.addEventListener("submit", function(e){
