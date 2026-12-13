@@ -424,11 +424,16 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         <h2 class="h2">Vote: January&rsquo;s Book</h2>
         <p class="muted" id="pollnote">Which book would you like us to read next month?</p>
       </div>
-      <ul class="poll" id="poll">
-        <li><button class="opt" type="button" disabled aria-pressed="false"><span class="bar"></span><span class="lab">Hotel du Lac &mdash; Anita Brookner</span><span class="pct">&mdash;</span></button></li>
-        <li><button class="opt" type="button" disabled aria-pressed="false"><span class="bar"></span><span class="lab">The Disappearers &mdash; Marlon James</span><span class="pct">&mdash;</span></button></li>
-        <li><button class="opt" type="button" disabled aria-pressed="false"><span class="bar"></span><span class="lab">All the Sinners Bleed &mdash; S.A. Cosby</span><span class="pct">&mdash;</span></button></li>
-        <li><button class="opt" type="button" disabled aria-pressed="false"><span class="bar"></span><span class="lab">The Correspondent &mdash; Virginia Evans</span><span class="pct">&mdash;</span></button></li>
+      <!-- The buttons ship disabled and the script enables them. With no
+           JavaScript the shortlist still reads, and nothing offers a vote
+           it cannot take. data-opt is what gets stored: the label is copy
+           and copy gets edited, and a tally keyed on copy loses its votes
+           the first time somebody fixes a typo. -->
+      <ul class="poll" id="poll" data-month="2027-01">
+        <li><button class="opt" type="button" data-opt="hotel-du-lac" disabled aria-pressed="false"><span class="bar"></span><span class="lab">Hotel du Lac &mdash; Anita Brookner</span><span class="pct">&mdash;</span></button></li>
+        <li><button class="opt" type="button" data-opt="the-disappearers" disabled aria-pressed="false"><span class="bar"></span><span class="lab">The Disappearers &mdash; Marlon James</span><span class="pct">&mdash;</span></button></li>
+        <li><button class="opt" type="button" data-opt="all-the-sinners" disabled aria-pressed="false"><span class="bar"></span><span class="lab">All the Sinners Bleed &mdash; S.A. Cosby</span><span class="pct">&mdash;</span></button></li>
+        <li><button class="opt" type="button" data-opt="the-correspondent" disabled aria-pressed="false"><span class="bar"></span><span class="lab">The Correspondent &mdash; Virginia Evans</span><span class="pct">&mdash;</span></button></li>
       </ul>
       <p class="note" id="pollmsg" role="status"></p>
     </section>
@@ -2130,6 +2135,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       paintShelf();
       render();
       paintRecs();
+      paintPoll();
       if (VIEWING) paintUser();
       loadFollows().then(function(){ paintShelf(); render(); if (VIEWING) paintUser(); });
     }, function(err){
@@ -2174,6 +2180,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           function(){ loadFollows().then(function(){ render(); paintProfile(); if (VIEWING) paintUser(); }); })
       .on("postgres_changes", { event:"*", schema:"public", table:"recommendations" },
           function(){ loadRecs(); })
+      .on("postgres_changes", { event:"*", schema:"public", table:"votes" },
+          function(){ loadVotes(); })
       .subscribe();
   } catch (e) {}
 
@@ -2245,6 +2253,126 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       location.hash = "#home";
     });
   });
+
+  /* ==================================================================
+     The monthly vote
+
+     One member, one vote, changeable until the ballot closes. The
+     primary key on (user_id, month) is what enforces that, so the
+     percentages are a count of people and not of clicks.
+
+     Every vote is readable by everyone, which is how the bars can be
+     drawn at all. Who voted for what is therefore not private, and
+     that is a deliberate call rather than an oversight: a tally only
+     the counter can see is not a tally anybody has reason to trust.
+     ================================================================== */
+  var voteRows = [], voteBusy = false;
+
+  function pollEl(){ return $("poll"); }
+  function voteMonth(){ var el = pollEl(); return el ? (el.getAttribute("data-month") || "") : ""; }
+
+  function loadVotes(){
+    var month = voteMonth();
+    if (!SB || !month) return Promise.resolve();
+    return SB.from("votes").select("user_id,choice").eq("month", month)
+      .then(function(res){
+        voteRows = (res.error || !res.data) ? [] : res.data;
+        paintPoll();
+      }, function(){ voteRows = []; paintPoll(); });
+  }
+
+  function myVote(){
+    if (!uid) return null;
+    var found = null;
+    voteRows.forEach(function(r){ if (r.user_id === uid) found = r.choice; });
+    return found;
+  }
+
+  function paintPoll(){
+    var el = pollEl(), msg = $("pollmsg");
+    if (!el) return;
+
+    var counts = {}, total = 0;
+    voteRows.forEach(function(r){
+      counts[r.choice] = (counts[r.choice] || 0) + 1;
+      total++;
+    });
+
+    var chosen = myVote();
+
+    [].forEach.call(el.querySelectorAll("button.opt"), function(b){
+      var key = b.getAttribute("data-opt");
+      var n = counts[key] || 0;
+      /* Before anybody has voted the bars are all zero, and four empty
+         bars say less than nothing -- they look like a result. So the
+         percentages stay as the em dash they ship with until the first
+         vote is in. */
+      var pct = total ? Math.round((n / total) * 100) : null;
+
+      var bar = b.querySelector(".bar");
+      if (bar) bar.style.width = (pct === null ? 0 : pct) + "%";
+
+      var out = b.querySelector(".pct");
+      if (out) out.textContent = pct === null ? "\u2014" : pct + "%";
+
+      var mine = chosen === key;
+      /* The stylesheet already draws the chosen option from
+         aria-pressed, so the state is set once, where a screen reader
+         reads it too. */
+      b.setAttribute("aria-pressed", mine ? "true" : "false");
+
+      /* Signed out, the buttons stay as they shipped: inert, and
+         honest about it. */
+      b.disabled = !uid || voteBusy;
+    });
+
+    if (msg) {
+      if (!ready)       msg.textContent = "";
+      else if (!uid)    msg.innerHTML = '<a href="#join">Join the club</a> or sign in to vote.';
+      else if (chosen)  msg.textContent = "Your vote is in. Press another to change it."
+                                        + (total ? "  " + total + (total === 1 ? " vote so far." : " votes so far.") : "");
+      else              msg.textContent = total
+                                        ? total + (total === 1 ? " vote so far." : " votes so far.")
+                                        : "Nobody has voted yet. Go first.";
+    }
+  }
+
+  function castVote(choice){
+    var month = voteMonth();
+    if (!SB || !uid || !month || voteBusy) return;
+    var msg = $("pollmsg");
+
+    /* Pressing your own choice again takes the vote back, which is the
+       only way out that does not need a second control. */
+    var undo = myVote() === choice;
+
+    voteBusy = true; paintPoll();
+
+    var work = undo
+      ? SB.from("votes").delete().eq("user_id", uid).eq("month", month)
+      : SB.from("votes").upsert({ user_id:uid, month:month, choice:choice },
+                                { onConflict:"user_id,month" });
+
+    work.then(function(res){
+      voteBusy = false;
+      if (res && res.error) { if (msg) msg.textContent = failMsg(res.error); paintPoll(); return; }
+      return loadVotes();
+    }, function(err){
+      voteBusy = false;
+      if (msg) msg.textContent = failMsg(err);
+      paintPoll();
+    });
+  }
+
+  (function(){
+    var el = pollEl();
+    if (!el) return;
+    el.addEventListener("click", function(e){
+      var b = e.target.closest ? e.target.closest("button.opt") : null;
+      if (!b || b.disabled) return;
+      castVote(b.getAttribute("data-opt"));
+    });
+  })();
 
   /* ==================================================================
      Recommendations
@@ -2472,11 +2600,11 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   SB.auth.getSession().then(function(res){
     adopt(res && res.data ? res.data.session : null);
     return loadAdmin();
-  }).then(refresh, refresh).then(loadRecs, loadRecs);
+  }).then(refresh, refresh).then(loadRecs, loadRecs).then(loadVotes, loadVotes);
 
   SB.auth.onAuthStateChange(function(evt, session){
     adopt(session);
-    loadAdmin().then(refresh, refresh).then(loadRecs, loadRecs);
+    loadAdmin().then(refresh, refresh).then(loadRecs, loadRecs).then(loadVotes, loadVotes);
   });
 })();
 </script>

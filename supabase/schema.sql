@@ -403,3 +403,82 @@ begin
   end if;
 end
 $$;
+
+
+-- ============================================================
+-- The monthly vote
+--
+-- One row per member per ballot. The primary key is the pair, so a
+-- member cannot vote twice -- changing your mind is an update of your
+-- own row, not a second row, and the count is therefore a count of
+-- people rather than of clicks.
+--
+-- The month is carried on the row rather than inferred from
+-- created_at, because a ballot is a thing somebody opens and closes,
+-- not a calendar fact: a vote cast at one minute past midnight on the
+-- first still belongs to the ballot it was cast in.
+--
+-- Everyone can read every vote. That is deliberate and it is the same
+-- call as follows: the result is a public tally, and a count that only
+-- the counter can see is not a count anybody has reason to trust.
+-- Who voted for what is therefore not secret. If it ever needs to be,
+-- the fix is a view that returns totals only, not a policy change.
+-- ============================================================
+create table if not exists public.votes (
+  user_id    uuid        not null references auth.users (id) on delete cascade,
+  month      text        not null check (month ~ '^[0-9]{4}-[0-9]{2}$'),
+  choice     text        not null check (char_length(choice) between 1 and 60),
+  created_at timestamptz not null default now(),
+  primary key (user_id, month)
+);
+
+-- the tally reads every vote for one ballot, so that is what gets the index
+create index if not exists votes_month on public.votes (month);
+
+alter table public.votes enable row level security;
+
+do $$
+begin
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='votes'
+                   and policyname='votes are readable by everyone') then
+    create policy "votes are readable by everyone"
+      on public.votes for select using (true);
+  end if;
+
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='votes'
+                   and policyname='a member votes only as themselves') then
+    create policy "a member votes only as themselves"
+      on public.votes for insert to authenticated
+      with check (user_id = auth.uid());
+  end if;
+
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='votes'
+                   and policyname='a member changes only their own vote') then
+    create policy "a member changes only their own vote"
+      on public.votes for update to authenticated
+      using (user_id = auth.uid()) with check (user_id = auth.uid());
+  end if;
+
+  if not exists (select 1 from pg_policies
+                 where schemaname='public' and tablename='votes'
+                   and policyname='a member withdraws only their own vote') then
+    create policy "a member withdraws only their own vote"
+      on public.votes for delete to authenticated
+      using (user_id = auth.uid());
+  end if;
+end
+$$;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='votes'
+  ) then
+    alter publication supabase_realtime add table public.votes;
+  end if;
+end
+$$;
