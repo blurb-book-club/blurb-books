@@ -665,7 +665,10 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
             <textarea id="vbody" class="field" rows="5" maxlength="1200"
               placeholder="What it actually felt like to read. Spoilers are fine if you warn us."></textarea>
           </div>
-          <div><button class="btn" id="vsubmit" type="submit">Put it on the shelf</button></div>
+          <div class="row">
+            <button class="btn" id="vsubmit" type="submit">Put it on the shelf</button>
+            <button class="btn ghost" id="vcancel" type="button" hidden>Cancel</button>
+          </div>
           <p class="note" id="revmsg" role="status"></p>
         </form>
       </div>
@@ -1727,9 +1730,17 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         var when = document.createElement("span");
         when.className = "muted";
         when.textContent = new Date(it.at).toLocaleDateString(undefined,
-          { year:"numeric", month:"short", day:"numeric" });
+          { year:"numeric", month:"short", day:"numeric" })
+          + (it.ed ? " · edited" : "");
         foot.appendChild(when);
       }
+      var edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "btn ghost sm";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", function(){ editReview(it.id); });
+      foot.appendChild(edit);
+
       var del = document.createElement("button");
       del.type = "button";
       del.className = "btn ghost sm";
@@ -1844,11 +1855,32 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       nm.appendChild(memberLink(r.b));
       by.appendChild(nm);
 
+      /* Said out loud rather than hidden. A review that changed after
+         people read it should admit as much. */
+      if(r.it.ed){
+        var edm=document.createElement("span");
+        edm.className="muted";
+        edm.style.fontSize=".82rem";
+        edm.textContent="edited";
+        by.appendChild(edm);
+      }
+
       /* A teaser is a picture of a review, not a working one: the follow
          and remove buttons belong with the real thing, one click away. */
       if(full){
         var fb = followBtn(r.uid);
         if(fb) by.appendChild(fb);
+
+        /* Editing is yours alone. An admin can take a review down --
+           that is moderation -- but rewriting somebody's words under
+           their own name is not moderation, it is impersonation. */
+        if(uid && r.uid===uid){
+          var ed=document.createElement("button");
+          ed.type="button"; ed.className="xbtn";
+          ed.textContent="edit";
+          ed.addEventListener("click",function(){ editReview(r.it.id); });
+          by.appendChild(ed);
+        }
 
         if(uid && (r.uid===uid || amOwner)){
           var x=document.createElement("button");
@@ -2105,6 +2137,57 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       .then(function(){ busy=false; if(joinBtn) joinBtn.disabled=false; });
   });
 
+  /* ---------- changing your mind, after the fact ----------
+     Which of your own reviews the composer is currently standing in
+     for. Null means it is writing a new one. */
+  var editingReview = null;
+
+  function composerMode(){
+    var cancel = $("vcancel");
+    if (editingReview) {
+      vSubmit.textContent = "Save the changes";
+      if (cancel) cancel.hidden = false;
+    } else {
+      vSubmit.textContent = "Put it on the shelf";
+      if (cancel) cancel.hidden = true;
+    }
+  }
+
+  function editReview(itemId){
+    if (!mine) return;
+    var it = null;
+    (mine.b.items || []).forEach(function(x){ if (x && x.id === itemId) it = x; });
+    if (!it) return;
+
+    editingReview = itemId;
+    vTitle.value  = it.t || "";
+    vAuthor.value = it.a || "";
+    vBody.value   = it.b || "";
+    setStars(parseFloat(it.s) || 0);
+
+    /* Keep the jacket it already had rather than looking it up again:
+       the writer chose it once, possibly rejecting others to get it. */
+    pickChosen = it.c || null;
+    pickList = []; pickIx = 0; pickFor = "";
+    $("coverpick").hidden = true;
+
+    composerMode();
+    revMsg.textContent = "";
+    location.hash = "#blurb";
+    setTimeout(function(){ vTitle.focus(); vTitle.scrollIntoView({block:"center"}); }, 120);
+  }
+
+  function stopEditing(){
+    editingReview = null;
+    revForm.reset(); setStars(0);
+    pickList=[]; pickIx=0; pickChosen=null; pickFor="";
+    $("coverpick").hidden = true;
+    composerMode();
+    revMsg.textContent = "";
+  }
+
+  if ($("vcancel")) $("vcancel").addEventListener("click", stopEditing);
+
   revForm.addEventListener("submit",function(e){
     e.preventDefault();
     if(busy || !db || !uid || !mine) return;
@@ -2114,23 +2197,46 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     if(!b){ revMsg.textContent="Say something about it, even one line."; vBody.focus(); return; }
 
     var items=((mine.b.items)||[]).slice();
-    var item = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8),
-                 t:t, a:a, s:stars, b:b, at:Date.now() };
-    /* Only when there is one. Every shelf shares a 60-item cap and one
-       jsonb column, so an explicit null on every book with no jacket
-       would be paid for forever. */
-    if(pickChosen) item.c = pickChosen;
-    items.unshift(item);
-    if(items.length>MAX_PER_SHELF) items.length=MAX_PER_SHELF;
+    var saving = editingReview;
+    var ix = -1;
+    if (saving) items.forEach(function(x, k){ if (x && x.id === saving) ix = k; });
 
-    busy=true; vSubmit.disabled=true; revMsg.textContent="Shelving it…";
+    if (saving && ix < 0) {
+      /* It went while the form was open -- taken down here or on
+         another device. Saying so beats quietly adding it back. */
+      revMsg.textContent = "That review is no longer on your shelf. Press Put it on the shelf to post this as a new one.";
+      editingReview = null; composerMode();
+      return;
+    }
+
+    var item;
+    if (saving) {
+      /* The same row, edited. It keeps its id and its original date, so
+         a typo fixed in March does not jump the book to the top of
+         every wall as though it were just read. */
+      item = items[ix];
+      item.t = t; item.a = a; item.s = stars; item.b = b;
+      item.ed = Date.now();
+      if (pickChosen) item.c = pickChosen; else delete item.c;
+    } else {
+      item = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+               t:t, a:a, s:stars, b:b, at:Date.now() };
+      /* Only when there is one. Every shelf shares a 60-item cap and one
+         jsonb column, so an explicit null on every book with no jacket
+         would be paid for forever. */
+      if(pickChosen) item.c = pickChosen;
+      items.unshift(item);
+      if(items.length>MAX_PER_SHELF) items.length=MAX_PER_SHELF;
+    }
+
+    busy=true; vSubmit.disabled=true;
+    revMsg.textContent = saving ? "Saving…" : "Shelving it…";
     myDoc().set({ name:mine.b.name, items:items, joined:mine.b.joined||Date.now() })
       .then(function(){
-        revMsg.textContent="Up it goes.";
-        revForm.reset(); setStars(0);
-        pickList=[]; pickIx=0; pickChosen=null; pickFor="";
-        $("coverpick").hidden = true;
-        setTimeout(function(){ if(revMsg.textContent==="Up it goes.") revMsg.textContent=""; },4000);
+        var said = saving ? "Changed." : "Up it goes.";
+        stopEditing();
+        revMsg.textContent = said;
+        setTimeout(function(){ if(revMsg.textContent===said) revMsg.textContent=""; },4000);
       },function(err){
         revMsg.textContent=failMsg(err);
       }).then(function(){ busy=false; vSubmit.disabled=false; });
