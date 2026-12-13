@@ -470,60 +470,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   <div class="wrap stack" style="gap:34px">
     <div class="stack" style="gap:10px">
       <h1 class="h1">Our recs</h1>
-      <p class="lede">The books we <span class="mark">can’t keep to ourselves</span>. We know the feeling of finishing a great book and wanting others to read it. Add your recommendations here for others to pick up.</p>
+      <p class="lede">The books we <span class="mark">can’t keep to ourselves</span>. We know the feeling of finishing a great book and wanting others to read it. Add your own over in <a href="#blurb">Beyond the Blurb</a>, or push one straight from this page.</p>
     </div>
-
-    <!-- ---------- what the club pushed ----------
-         One member, one push, one book. The counting is done over the
-         recommendations table rather than kept as a running total on
-         the book, because a total is a second copy of the truth and
-         the two drift. -->
-    <section class="card minw recpanel" id="recpanel">
-      <h2 class="h2" style="font-size:1.55rem">Recommend a book</h2>
-
-      <p class="muted" id="recguest" hidden>
-        <a href="#join">Join Blurb</a> or sign back in, and you can recommend your favourite books to others.
-      </p>
-
-      <form id="recform" class="recform" novalidate hidden>
-        <div class="stack" style="gap:6px">
-          <label for="rtitle" class="flabel">Title</label>
-          <input id="rtitle" class="field" maxlength="120" autocomplete="off">
-        </div>
-        <div class="stack" style="gap:6px">
-          <label for="rauthor" class="flabel">Author</label>
-          <input id="rauthor" class="field" maxlength="80" autocomplete="off">
-        </div>
-
-        <!-- The same bargain the review composer makes: show what was
-             found and let the writer accept or refuse it. Never rewrite
-             silently -- a title-only search for "Chess" returns Bobby
-             Fischer, not Zweig, and a page that quietly corrected that
-             would be confidently wrong. -->
-        <div class="coverpick" id="recpick" style="grid-column:1/-1" hidden>
-          <div id="recprev"></div>
-          <div class="stack" style="gap:7px">
-            <span class="flabel" id="recwhat" style="margin:0"></span>
-            <div class="btns">
-              <button class="btn ghost" type="button" id="recnext"
-                style="padding:8px 16px;font-size:.78rem" hidden>not this one?</button>
-              <button class="btn ghost" type="button" id="recmine"
-                style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="row" style="grid-column:1/-1">
-          <button class="btn" id="recbtn" type="submit">Recommend it</button>
-        </div>
-        <p class="note" id="recmsg" role="status" style="grid-column:1/-1"></p>
-      </form>
-
-      <div class="stack" style="gap:10px" id="recmine" hidden>
-        <span class="flabel" style="margin:0">Books you have recommended</span>
-        <ul class="shelf" id="recminelist"></ul>
-      </div>
-    </section>
 
     <section class="stack" style="gap:18px" id="recclub" hidden>
       <div class="stack" style="gap:6px">
@@ -696,6 +644,59 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           <div><button class="btn" id="vsubmit" type="submit">Put it on the shelf</button></div>
           <p class="note" id="revmsg" role="status"></p>
         </form>
+      </div>
+    </section>
+
+    <!-- ---------- what the club pushed ----------
+         One member, one push, one book. The counting is done over the
+         recommendations table rather than kept as a running total on
+         the book, because a total is a second copy of the truth and
+         the two drift. -->
+    <section class="card minw recpanel" id="recpanel">
+      <h2 class="h2" style="font-size:1.55rem">Recommend a book</h2>
+
+      <p class="muted" id="recguest" hidden>
+        <a href="#join">Join Blurb</a> or sign back in, and you can recommend your favourite books to others.
+      </p>
+      <p class="muted" style="margin:0">A book you want to push, without writing a review of it.</p>
+
+      <form id="recform" class="recform" novalidate hidden>
+        <div class="stack" style="gap:6px">
+          <label for="rtitle" class="flabel">Title</label>
+          <input id="rtitle" class="field" maxlength="120" autocomplete="off">
+        </div>
+        <div class="stack" style="gap:6px">
+          <label for="rauthor" class="flabel">Author</label>
+          <input id="rauthor" class="field" maxlength="80" autocomplete="off">
+        </div>
+
+        <!-- The same bargain the review composer makes: show what was
+             found and let the writer accept or refuse it. Never rewrite
+             silently -- a title-only search for "Chess" returns Bobby
+             Fischer, not Zweig, and a page that quietly corrected that
+             would be confidently wrong. -->
+        <div class="coverpick" id="recpick" style="grid-column:1/-1" hidden>
+          <div id="recprev"></div>
+          <div class="stack" style="gap:7px">
+            <span class="flabel" id="recwhat" style="margin:0"></span>
+            <div class="btns">
+              <button class="btn ghost" type="button" id="recnext"
+                style="padding:8px 16px;font-size:.78rem" hidden>not this one?</button>
+              <button class="btn ghost" type="button" id="recmine"
+                style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row" style="grid-column:1/-1">
+          <button class="btn" id="recbtn" type="submit">Recommend it</button>
+        </div>
+        <p class="note" id="recmsg" role="status" style="grid-column:1/-1"></p>
+      </form>
+
+      <div class="stack" style="gap:10px" id="recmine" hidden>
+        <span class="flabel" style="margin:0">Books you have recommended</span>
+        <ul class="shelf" id="recminelist"></ul>
       </div>
     </section>
 
@@ -2550,6 +2551,14 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         h.textContent = b.title + (b.author ? " \u2014 " + b.author : "");
         /* bookRow draws the jacket, or the tinted card when there is none */
         card.appendChild(bookRow({ t:b.title, a:b.author, c:b.cover }, [h]));
+
+        var add = addRecBtn(b.title, b.author, b.cover);
+        if (add) {
+          var row = document.createElement("div");
+          row.className = "row";
+          row.appendChild(add);
+          card.appendChild(row);
+        }
         grid.appendChild(card);
       });
     }
@@ -2619,16 +2628,18 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         li.appendChild(m);
       }
 
-      /* Only on your own, and only when signed in. The control sits
-         where the thing it removes is, which is the whole reason it
-         moved here from Our Recs. */
       if (uid && r.user_id === uid) {
+        /* Your own: the way to undo it, where the thing itself is. */
         var x = document.createElement("button");
         x.type = "button";
         x.className = "xbtn";
         x.textContent = "take it back";
         x.addEventListener("click", function(){ x.disabled = true; unrecommend(r.id); });
         li.appendChild(x);
+      } else {
+        /* Somebody else's: the way to make it yours too. */
+        var add = addRecBtn(r.title, r.author, r.cover_id);
+        if (add) li.appendChild(add);
       }
       ul.appendChild(li);
     });
@@ -2666,6 +2677,50 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
        and Thomas' is an argument, and the apostrophe-s form is the one
        that never looks like a typo. */
     return who + "\u2019s Recs";
+  }
+
+  /* Somebody else already typed this book's name and had it matched,
+     so asking for it again would be asking for a worse copy. The row is
+     built from theirs, which also means both rows share a key and the
+     count goes up by one instead of splitting in two. */
+  function addToMyRecs(title, author, cover, btn){
+    if (!SB || !uid || recBusy) return;
+    recBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "adding\u2026"; }
+    SB.from("recommendations")
+      .insert({ user_id:uid, title:title, author:author || null, cover_id:cover || null })
+      .then(function(res){
+        recBusy = false;
+        if (res && res.error) {
+          if (btn) { btn.disabled = false; btn.textContent = "add to your recs"; }
+          var m = $("recmsg"); if (m) m.textContent = failMsg(res.error);
+          return;
+        }
+        return loadRecs();
+      }, function(){
+        recBusy = false;
+        if (btn) { btn.disabled = false; btn.textContent = "add to your recs"; }
+      });
+  }
+
+  /* Null when it would do nothing: signed out, or already yours. */
+  function addRecBtn(title, author, cover){
+    if (!uid) return null;
+    var already = recRows.some(function(r){
+      return r.user_id === uid && recKey(r.title, r.author) === recKey(title, author);
+    });
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn ghost";
+    b.style.cssText = "padding:7px 15px;font-size:.76rem";
+    if (already) {
+      b.disabled = true;
+      b.textContent = "on your shelf";
+      return b;
+    }
+    b.textContent = "add to your recs";
+    b.addEventListener("click", function(){ addToMyRecs(title, author, cover, b); });
+    return b;
   }
 
   function unrecommend(id){
