@@ -131,6 +131,14 @@ a{color:var(--ink)}
 .btn:hover,.btn:focus-visible{transform:translate(3px,4px) rotate(-1.2deg);
   filter:drop-shadow(1px 2px 0 var(--hi))}
 .btn.ghost:hover,.btn.ghost:focus-visible{filter:drop-shadow(1px 2px 0 var(--ink-soft))}
+/* The choice between a review and a recommendation is one decision, so
+   the two sit side by side at every width. A .row would wrap them on a
+   phone the moment the pair is wider than the screen, and a stacked
+   pair reads as two separate offers rather than one either/or. */
+#whatnow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#whatnow .btn{width:100%;padding:15px 8px;font-size:.92rem}
+@media (max-width:420px){#whatnow .btn{font-size:.8rem;padding:14px 4px}}
+
 /* The same blob as .ghost, filled with the highlighter. For the one
    action on a card that is worth taking, where an outline button next
    to a disabled outline button reads as two of the same thing. */
