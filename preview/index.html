@@ -948,7 +948,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
             <div class="byline"><span class="muted" id="pjoined"></span></div>
           </div>
         </div>
-        <p class="note" id="prec" hidden></p>
 
         <!-- Inside the identity card rather than a section of its own.
              What somebody pushes is part of who they are here, and the
@@ -1728,11 +1727,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           { year:"numeric", month:"long", day:"numeric" })
       : "";
 
-    var rec = $("prec");
-    if (mine.b.rec) { rec.hidden = false;
-                      rec.textContent = "The book you recommended when you joined: " + mine.b.rec; }
-    else            { rec.hidden = true; }
-
     $("pcount").textContent = items.length === 0 ? ""
       : items.length + (items.length === 1 ? " review" : " reviews");
     $("pempty").hidden = items.length > 0;
@@ -2490,7 +2484,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     return { id: r.user_id,
              b: { name:   r.name || "",
                   user:   r.username || "",
-                  rec:    r.rec_book || "",
                   items:  Array.isArray(r.items) ? r.items : [],
                   joined: r.joined ? Date.parse(r.joined) : Date.now() } };
   }
@@ -2509,7 +2502,11 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   function refresh(){
     if (loading) return Promise.resolve();
     loading = true;
-    return SB.from("shelves").select("user_id,name,username,rec_book,items,joined").then(function(res){
+    /* rec_book is not selected: it was the book people named when they
+       signed up, the form no longer asks, and nothing displays it. The
+       column stays in the database -- dropping it would throw away what
+       the early members answered -- but the page has no use for it. */
+    return SB.from("shelves").select("user_id,name,username,items,joined").then(function(res){
       loading = false;
       ready = true;
       if (res.error) { revNote.textContent = failMsg(res.error); paintShelf(); return; }
