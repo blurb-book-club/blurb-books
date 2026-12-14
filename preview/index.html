@@ -448,7 +448,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       <li><a href="#home" data-nav="home">home</a></li>
       <li><a href="#blurb" data-nav="blurb">beyond the blurb</a></li>
       <li><a href="#reviews" data-nav="reviews">reviews</a></li>
-      <li><a href="#recs" data-nav="recs">our recs</a></li>
+      <li><a href="#recs" data-nav="recs">our recommendations</a></li>
       <li id="navjoin"><a href="#join" data-nav="join">join</a></li>
       <!-- Swapped for the one above the moment somebody signs in: "join" is
            meaningless to a member, and a face is the thing people look for. -->
@@ -533,7 +533,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 <main id="p-recs" class="page" data-page="recs" hidden>
   <div class="wrap stack" style="gap:34px">
     <div class="stack" style="gap:10px">
-      <h1 class="h1">Our recs</h1>
+      <h1 class="h1">Our recommendations</h1>
       <p class="lede">We know the feeling of finishing a great book and wanting others to read it. See what others are suggesting, and you can recommend as many as you want from <a href="#blurb">Beyond the Blurb</a>.</p>
     </div>
 
@@ -628,7 +628,8 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 
     <!-- ---------- your shelf ---------- -->
     <section id="shelf" class="card minw stack" style="gap:18px">
-      <h2 class="h2" style="font-size:1.55rem">Your shelf</h2>
+      <h2 class="h2" style="font-size:1.55rem">Your shelf, your reviews</h2>
+      <p class="muted" style="margin:0">You’ll find all your book reviews here.</p>
 
       <p class="muted" id="shelfload">Looking for your shelf&hellip;</p>
 
@@ -707,7 +708,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
           </div>
 
           <div class="stack" style="gap:8px">
-            <span class="flabel" id="starlabel">How was it?</span>
+            <span class="flabel" id="starlabel">Rate it</span>
             <div id="stars" class="stars" role="radiogroup" aria-labelledby="starlabel"></div>
             <span class="muted" style="font-size:.84rem">Press the left half of a star for a half star.</span>
           </div>
@@ -1173,7 +1174,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       b.setAttribute("aria-checked", state !== "0" && n < idx + 1.5 ? "true" : "false");
     });
     var lab = $("starlabel");
-    if (lab) lab.textContent = n ? "How was it? " + ratingWords(n) : "How was it?";
+    if (lab) lab.textContent = n ? "Rate it \u2014 " + ratingWords(n) : "Rate it";
   }
 
   function ratingWords(n){
@@ -2330,7 +2331,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     var t=vTitle.value.trim(), a=vAuthor.value.trim(), b=vBody.value.trim();
     if(!t){ revMsg.textContent="Which book?"; vTitle.focus(); return; }
     if(!stars){ revMsg.textContent="Give it a number of stars too."; starBtns[0].focus(); return; }
-    if(!b){ revMsg.textContent="Say something about it, even one line."; vBody.focus(); return; }
+    if(!b){ revMsg.textContent="Any length of review is fine, from one-liners, to bullet points, to a detailed analysis."; vBody.focus(); return; }
 
     var items=((mine.b.items)||[]).slice();
     var saving = editingReview;
