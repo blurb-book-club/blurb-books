@@ -1934,7 +1934,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     var paint=function(ps){
       box.textContent="";
       all.forEach(function(r){ box.appendChild(buildCard(r, ps, true)); });
-      openWhatIsCut(box, ps, all);
+      wireWall(box, ps, all);
 
       var allEmpty = $("allempty"), allCount = $("allcount");
       if(allEmpty) allEmpty.hidden = all.length>0;
@@ -2070,18 +2070,30 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     });
   })();
 
-  function openWhatIsCut(box, ps, all){
+  function wireWall(box, ps, all){
     [].forEach.call(box.querySelectorAll("article"), function(card, ix){
+      var r = all && all[ix];
+      if (!r) return;
+
+      /* The card is the thing people press. Hiding that behind a small
+         word in the corner meant clicking a review did nothing, which
+         is what a card of text with nothing to press looks like. */
+      card.style.cursor = "pointer";
+      card.addEventListener("click", function(e){
+        /* Everything else on the card is its own control -- follow,
+           edit, remove, the username -- and those come first. */
+        if (e.target.closest && e.target.closest("button, a")) return;
+        openReview(r, ps);
+      });
+
       /* The paragraph is what gets clamped, so the paragraph is what
          has to be measured. The card never overflows -- the clamp sees
          to that -- so asking the card would always answer no. */
       var para = card.querySelector("p");
-      var cut = para && para.scrollHeight > para.clientHeight + 2;
-      if (!cut) return;
+      if (!(para && para.scrollHeight > para.clientHeight + 2)) return;
 
-      var r = all && all[ix];
-      if (!r) return;
-
+      /* Only where something is hidden, and only as a way in from the
+         keyboard: the card itself is not focusable. */
       var b = document.createElement("button");
       b.type = "button";
       b.className = "xbtn";
