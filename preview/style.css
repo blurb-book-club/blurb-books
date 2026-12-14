@@ -66,6 +66,20 @@ a{color:var(--ink)}
 .navlinks a:hover{border-color:var(--rule)}
 .navlinks a[aria-current="page"]{background:var(--hi);color:var(--ink-deep);border-color:var(--ink)}
 
+/* The sign in / join pair, on a row of its own at every width. Two equal
+   columns rather than a flex row, so neither can wrap away from the
+   other and both are on screen without scrolling anything. */
+/* width:100% because the row is a flex container -- without it the grid
+   shrinks to its contents and the two-up becomes two small pills. */
+.navauth{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;padding-bottom:12px}
+.navauth .btn{width:100%;padding:13px 10px;font-size:.88rem}
+/* On a wide screen the pair does not need the whole width -- it sits at
+   the right, under the links, where the eye already goes for an account. */
+@media (min-width:760px){
+  .navauth{max-width:300px;margin-left:auto;padding-bottom:10px}
+  .navauth .btn{padding:11px 10px;font-size:.84rem}
+}
+
 /* ---------- shared bits ---------- */
 .page{padding-block:50px 76px}
 .page[hidden]{display:none!important}
@@ -170,8 +184,20 @@ a{color:var(--ink)}
 /* ---------- books ---------- */
 .book{display:grid;grid-template-columns:92px 1fr;gap:16px;align-items:start}
 .cover{aspect-ratio:2/3;max-width:100%;border:2.5px solid var(--rule);border-radius:6px;
-  background:var(--ink-soft);display:grid;place-items:center;padding:7px;text-align:center;
-  font-family:var(--display);font-size:.66rem;line-height:1.15;color:var(--ink);overflow:hidden}
+  background:var(--ink-soft);display:grid;place-items:center;align-content:center;gap:4px;
+  padding:7px;text-align:center;
+  font-family:var(--display);font-size:.66rem;line-height:1.15;color:var(--ink);overflow:hidden;
+  overflow-wrap:break-word;hyphens:auto}
+/* The title and the author on a cover that does not exist. Both are
+   clamped, because the box is 62px wide and a long title would otherwise
+   push the author out of the bottom of it -- and the author is the half
+   that tells two books with the same name apart. The author is quieter
+   and set in the reading face, so the two are told apart at that size. */
+.cover .ct,.cover .ca{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;
+  width:100%}
+.cover .ct{-webkit-line-clamp:4}
+.cover .ca{-webkit-line-clamp:2;font-family:var(--body);font-weight:700;font-size:.58rem;
+  color:var(--muted);line-height:1.2}
 /* A book shown with its cover: the jacket on the left, everything said
    about it on the right. The .cover rule above already draws a tinted
    card with the title set in it, which is exactly what a book with no
@@ -257,18 +283,19 @@ a{color:var(--ink)}
 .note{font-size:.84rem;color:var(--muted);margin-top:8px}
 
 /* ---------- phones ----------
-   The header keeps all four links on one line beside the logo, with the
-   full "beyond the blurb" label at every width. To make that fit on a
-   phone the logo shrinks and the pills tighten; below that the links can
-   scroll sideways, so a very narrow phone never ends up scrolling the
-   whole page sideways. */
+   The four page links keep their full labels at every width; the logo
+   shrinks and the pills tighten to fit. They wrap to a second line on a
+   very narrow screen rather than scrolling sideways: a link you have to
+   discover by swiping is a link most people never find, which is exactly
+   how "join" went missing. */
 
 @media (max-width:620px){
-  .nav .wrap{flex-wrap:nowrap;gap:8px;padding-block:8px}
+  .nav .wrap{flex-wrap:wrap;gap:8px;padding-block:8px}
   .brand img{width:34px;height:34px}
-  .navlinks{flex-wrap:nowrap;gap:0;overflow-x:auto;scrollbar-width:none}
-  .navlinks::-webkit-scrollbar{display:none}
+  .navlinks{flex-wrap:wrap;gap:2px;justify-content:center}
   .navlinks a{padding:7px 9px;font-size:.72rem;letter-spacing:0;border-width:2px;white-space:nowrap}
+  .navauth{gap:8px;padding-bottom:10px}
+  .navauth .btn{padding:11px 6px;font-size:.78rem}
 }
 
 @media (max-width:560px){

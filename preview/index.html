@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Blurb Book Club</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,18 +15,21 @@
       <li><a href="#blurb" data-nav="blurb">beyond the blurb</a></li>
       <li><a href="#reviews" data-nav="reviews">reviews</a></li>
       <li><a href="#recs" data-nav="recs">our recommendations</a></li>
-      <li id="navjoin"><a href="#join" data-nav="join">join</a></li>
-      <!-- Swapped for the one above the moment somebody signs in: "join" is
-           meaningless to a member, and a face is the thing people look for. -->
-      <li id="navme" hidden><a class="meicon" href="#me" data-nav="me"
-             aria-label="Your shelf" title="Your shelf">
-        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false">
-          <circle cx="12" cy="8.4" r="3.8" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M4.8 19.8c.9-3.6 3.8-5.6 7.2-5.6s6.3 2 7.2 5.6"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-      </a></li>
     </ul>
+  </div>
+
+  <!-- Sign in and join as a pair on a row of their own, the same two-up
+       the composer uses for review-or-recommend. They used to be the
+       last items in the link list, which on a phone put "join" past the
+       right edge of a row that scrolls sideways -- reachable only if you
+       guessed it was there. A row of their own is always in view. -->
+  <div class="wrap">
+    <div class="navauth" id="navauth">
+      <a class="btn ghost" id="navsignin" href="#signin">sign in</a>
+      <a class="btn"       id="navjoin"   href="#join">join</a>
+      <a class="btn ghost" id="navshelf"  href="#me" hidden>my shelf</a>
+      <button class="btn"  id="navsignout" type="button" hidden>sign out</button>
+    </div>
   </div>
 </nav>
 
