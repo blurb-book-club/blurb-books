@@ -413,9 +413,19 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 .wall article p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
   overflow:hidden;font-size:.95rem;flex:none}
 .wall article .byline{margin-top:auto}
-.wall article.open{height:auto}
-.wall article.open p{display:block;-webkit-line-clamp:unset;overflow:visible}
-.wall article.open .h3{display:block;-webkit-line-clamp:unset;overflow:visible}
+
+/* ---------- a review, in full ---------- */
+#readbox{border:2.6px solid var(--rule);border-radius:16px;padding:0;
+  width:min(620px,calc(100vw - 32px));max-height:min(82vh,760px);
+  background:var(--card);color:var(--text);overflow:hidden}
+#readbox::backdrop{background:rgba(69,92,170,.34)}
+#readbox .readtop{display:flex;align-items:flex-start;gap:14px;justify-content:space-between;
+  padding:18px 20px 12px;border-bottom:1px solid var(--ink-soft);position:sticky;top:0;
+  background:var(--card)}
+#readbox #readbody{padding:16px 20px 22px;overflow:auto;max-height:calc(min(82vh,760px) - 70px);
+  display:flex;flex-direction:column;gap:14px}
+#readbox #readbody p{margin:0;white-space:pre-wrap}
+#readbox .h3{margin:0}
 </style>
 
 <nav class="nav">
@@ -1005,6 +1015,19 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     </a>
   </div>
 </footer>
+
+
+<!-- The whole review, over the top of the wall. A <dialog> rather than
+     a div pretending to be one: it closes on Escape, it traps focus
+     and it sits above everything without a z-index argument, all of
+     which would otherwise be hand-written and half-right. -->
+<dialog id="readbox" aria-labelledby="readtitle">
+  <div class="readtop">
+    <h2 class="h3" id="readtitle"></h2>
+    <button class="xbtn" id="readclose" type="button" aria-label="Close">close</button>
+  </div>
+  <div id="readbody"></div>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js"></script>
 <script src="supabase-config.js"></script>
@@ -1911,7 +1934,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     var paint=function(ps){
       box.textContent="";
       all.forEach(function(r){ box.appendChild(buildCard(r, ps, true)); });
-      openWhatIsCut(box);
+      openWhatIsCut(box, ps, all);
 
       var allEmpty = $("allempty"), allCount = $("allcount");
       if(allEmpty) allEmpty.hidden = all.length>0;
@@ -1975,8 +1998,80 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
      after the cards are in the page, because nothing has a height
      before that -- and only on the wall, where the cards are clipped
      to one size on purpose. */
-  function openWhatIsCut(box){
-    [].forEach.call(box.querySelectorAll("article"), function(card){
+  /* ---------- a review, in full ----------
+     Opening the card in place made the wall jump and pushed every
+     other card down the page, which is the opposite of what a grid of
+     one size is for. The review opens over the top instead and the
+     wall stays exactly where it was. */
+  var readFrom = null;          /* what to give focus back to */
+
+  function openReview(r, ps){
+    var box = $("readbox");
+    if (!box || !box.showModal) return false;
+
+    $("readtitle").textContent = (r.it.t || "Untitled") + (r.it.a ? " \u2014 " + r.it.a : "");
+
+    var body = $("readbody");
+    body.textContent = "";
+
+    var head = document.createElement("div");
+    head.className = "byline";
+    if (r.it.s) {
+      var rt = document.createElement("span");
+      rt.className = "rating";
+      fillRating(rt, r.it.s);
+      head.appendChild(rt);
+    }
+    var nm = document.createElement("span");
+    nm.style.fontWeight = "800";
+    nm.style.color = "var(--ink-deep)";
+    nm.appendChild(document.createTextNode("\u2014 "));
+    nm.appendChild(memberLink(r.b));
+    head.appendChild(nm);
+    if (r.it.at) {
+      var when = document.createElement("span");
+      when.className = "muted";
+      when.textContent = new Date(r.it.at).toLocaleDateString(undefined,
+        { year:"numeric", month:"short", day:"numeric" }) + (r.it.ed ? " \u00b7 edited" : "");
+      head.appendChild(when);
+    }
+
+    /* The jacket beside the words, the same shape the card uses. */
+    body.appendChild(bookRow(r.it, [head]));
+
+    var p = document.createElement("p");
+    p.textContent = r.it.b || "";
+    body.appendChild(p);
+
+    readFrom = document.activeElement;
+    box.showModal();
+    $("readclose").focus();
+    return true;
+  }
+
+  (function(){
+    var box = $("readbox");
+    if (!box) return;
+    var close = $("readclose");
+    if (close) close.addEventListener("click", function(){ box.close(); });
+    /* Clicking the dark outside it. A <dialog> reports those clicks as
+       landing on the dialog itself, so the only way to tell is whether
+       the point was inside its box. */
+    box.addEventListener("click", function(e){
+      if (e.target !== box) return;
+      var r = box.getBoundingClientRect();
+      var inside = e.clientX >= r.left && e.clientX <= r.right &&
+                   e.clientY >= r.top  && e.clientY <= r.bottom;
+      if (!inside) box.close();
+    });
+    box.addEventListener("close", function(){
+      if (readFrom && readFrom.focus) { try { readFrom.focus(); } catch(e){} }
+      readFrom = null;
+    });
+  })();
+
+  function openWhatIsCut(box, ps, all){
+    [].forEach.call(box.querySelectorAll("article"), function(card, ix){
       /* The paragraph is what gets clamped, so the paragraph is what
          has to be measured. The card never overflows -- the clamp sees
          to that -- so asking the card would always answer no. */
@@ -1984,14 +2079,14 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       var cut = para && para.scrollHeight > para.clientHeight + 2;
       if (!cut) return;
 
+      var r = all && all[ix];
+      if (!r) return;
+
       var b = document.createElement("button");
       b.type = "button";
       b.className = "xbtn";
       b.textContent = "read it";
-      b.addEventListener("click", function(){
-        var open = card.classList.toggle("open");
-        b.textContent = open ? "show less" : "read it";
-      });
+      b.addEventListener("click", function(){ openReview(r, ps); });
       var by = card.querySelector(".byline");
       (by || card).appendChild(b);
     });
