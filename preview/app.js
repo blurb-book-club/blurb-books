@@ -242,11 +242,28 @@
          + "-" + (size || "M") + ".jpg";
   }
 
+  /* The stand-in when there is no jacket: the title, and the author under
+     it in smaller type. Not aria-hidden any more -- it is the only thing
+     naming the book in that spot, so a screen reader should read it the
+     way a sighted reader sees it. */
   function blankCover(it){
     var d = document.createElement("div");
     d.className = "cover";
-    d.setAttribute("aria-hidden", "true");
-    d.textContent = (it && it.t) ? it.t : "";
+    d.setAttribute("role", "img");
+    var t = (it && it.t) ? it.t : "";
+    var a = (it && it.a) ? it.a : "";
+    d.setAttribute("aria-label", t ? ("No cover for " + t + (a ? " by " + a : "")) : "No cover");
+
+    var tt = document.createElement("span");
+    tt.className = "ct";
+    tt.textContent = t;
+    d.appendChild(tt);
+    if (a) {
+      var aa = document.createElement("span");
+      aa.className = "ca";
+      aa.textContent = a;
+      d.appendChild(aa);
+    }
     return d;
   }
 
@@ -257,7 +274,7 @@
     img.loading = "lazy";
     img.decoding = "async";
     img.width = 62; img.height = 93;
-    img.alt = it.t ? ("Cover of " + it.t) : "Book cover";
+    img.alt = it.t ? ("Cover of " + it.t + (it.a ? " by " + it.a : "")) : "Book cover";
     img.src = coverSrc(it.c, "M");
     /* A missing jacket, a blocked request or no network must not leave a
        broken-image icon sitting in the middle of somebody's shelf. */
@@ -1656,8 +1673,13 @@
       var bar = b.querySelector(".bar");
       if (bar) bar.style.width = (pct === null ? 0 : pct) + "%";
 
+      /* The share and the count together. A percentage on its own hides
+         how thin it is -- 100% of one vote and 100% of forty read the
+         same, and this club is small enough for that to matter. */
       var out = b.querySelector(".pct");
-      if (out) out.textContent = pct === null ? "\u2014" : pct + "%";
+      if (out) out.textContent = pct === null
+        ? "\u2014"
+        : pct + "% \u00b7 " + n + (n === 1 ? " vote" : " votes");
 
       var mine = chosen === key;
       /* The stylesheet already draws the chosen option from
@@ -1672,7 +1694,11 @@
 
     if (msg) {
       if (!ready)       msg.textContent = "";
-      else if (!uid)    msg.innerHTML = '<a href="#join">Join the club</a> or sign in to vote.';
+      /* The total is shown to everyone, voted or not, signed in or not --
+         it was the one state that never said how many had voted. total is
+         a number counted here, so there is nothing to escape. */
+      else if (!uid)    msg.innerHTML = '<a href="#join">Join the club</a> or sign in to vote.'
+                                      + (total ? '  ' + total + (total === 1 ? ' vote' : ' votes') + ' so far.' : '');
       else if (chosen)  msg.textContent = "Your vote is in. Press another to change it."
                                         + (total ? "  " + total + (total === 1 ? " vote so far." : " votes so far.") : "");
       else              msg.textContent = total
@@ -1904,8 +1930,16 @@
     }
   }
 
+  /* Usernames are stored lower case -- the database insists on it -- so
+     they are capitalised here, for display only. The stored handle is
+     untouched: @alison stays @alison wherever it is a handle, and becomes
+     Alison only where it is being read as a name. */
+  function titleCase(w){
+    return w ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+  }
+
   function recsHeading(b, mine){
-    var who = b && b.user ? b.user : (b && b.name ? b.name : "");
+    var who = b && b.user ? titleCase(b.user) : (b && b.name ? b.name : "");
     if (!who) return mine ? "Your Recs" : "Their Recs";
     /* No cleverness about names ending in s. Picking between Thomas's
        and Thomas' is an argument, and the apostrophe-s form is the one

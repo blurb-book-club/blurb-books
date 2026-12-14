@@ -184,8 +184,20 @@ a{color:var(--ink)}
 /* ---------- books ---------- */
 .book{display:grid;grid-template-columns:92px 1fr;gap:16px;align-items:start}
 .cover{aspect-ratio:2/3;max-width:100%;border:2.5px solid var(--rule);border-radius:6px;
-  background:var(--ink-soft);display:grid;place-items:center;padding:7px;text-align:center;
-  font-family:var(--display);font-size:.66rem;line-height:1.15;color:var(--ink);overflow:hidden}
+  background:var(--ink-soft);display:grid;place-items:center;align-content:center;gap:4px;
+  padding:7px;text-align:center;
+  font-family:var(--display);font-size:.66rem;line-height:1.15;color:var(--ink);overflow:hidden;
+  overflow-wrap:break-word;hyphens:auto}
+/* The title and the author on a cover that does not exist. Both are
+   clamped, because the box is 62px wide and a long title would otherwise
+   push the author out of the bottom of it -- and the author is the half
+   that tells two books with the same name apart. The author is quieter
+   and set in the reading face, so the two are told apart at that size. */
+.cover .ct,.cover .ca{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;
+  width:100%}
+.cover .ct{-webkit-line-clamp:4}
+.cover .ca{-webkit-line-clamp:2;font-family:var(--body);font-weight:700;font-size:.58rem;
+  color:var(--muted);line-height:1.2}
 /* A book shown with its cover: the jacket on the left, everything said
    about it on the right. The .cover rule above already draws a tinted
    card with the title set in it, which is exactly what a book with no
