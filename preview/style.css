@@ -49,6 +49,10 @@ h1,h2,h3{text-wrap:balance;margin:0}
 p{margin:0}
 a{color:var(--ink)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+/* The focus ring is a rounded SQUARE by default, which around a circular
+   logo looks like a box somebody drew by mistake. The mark is round, so
+   its ring is too. */
+.brand:focus-visible{border-radius:50%}
 
 /* ---------- nav ---------- */
 .nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--paper)}
@@ -276,11 +280,25 @@ a{color:var(--ink)}
    discover by swiping is a link most people never find, which is exactly
    how "join" went missing. */
 
+/* Two labels per link, one shown at a time. The long one everywhere there
+   is room; the short one on a phone, where "beyond the blurb" and "our
+   recommendations" alone need 257px of a 375px screen and force the row
+   to wrap. display:none takes the hidden one out of the accessibility
+   tree as well as off the page, so a screen reader reads exactly what is
+   on screen -- one label, never both. */
+.navshort{display:none}
+
 @media (max-width:620px){
-  .nav .wrap{flex-wrap:wrap;gap:8px;padding-block:8px}
-  .brand img{width:34px;height:34px}
-  .navlinks{flex-wrap:wrap;gap:2px;justify-content:center}
-  .navlinks a{padding:7px 9px;font-size:.72rem;letter-spacing:0;border-width:2px;white-space:nowrap}
+  /* nowrap, and it fits: measured at 375px the whole row -- logo, four
+     links and join -- comes to 320px inside 375. That is the condition
+     for nowrap being safe rather than a sideways-scrolling trap, and it
+     is only true because of the short labels above. */
+  .nav .wrap{flex-wrap:nowrap;gap:6px;padding-block:8px}
+  .brand img{width:30px;height:30px}
+  .navlinks{flex-wrap:nowrap;gap:1px;justify-content:flex-end}
+  .navlinks a{padding:7px 7px;font-size:.70rem;letter-spacing:0;border-width:2px;white-space:nowrap}
+  .navfull{display:none}
+  .navshort{display:inline}
   /* The icon keeps its circle when the text pills shrink: a 31px circle
      rather than a 38px one, but still a circle and still a 31px target. */
   .navlinks a.meicon{width:31px;height:31px;border-width:2px}
