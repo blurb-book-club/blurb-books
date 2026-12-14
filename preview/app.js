@@ -8,7 +8,9 @@
      anything. It stays in ALIAS rather than 404-ing, because the
      address was linked to while it existed. */
   var PAGES=["home","blurb","reviews","recs","join","me","user"];
-  var ALIAS={reads:"recs", faq:"home"};   /* addresses that outlived their page */
+  /* signin is the join page with the other form showing: this gets you to
+     the page, and the auth code flips the form on the same hashchange. */
+  var ALIAS={reads:"recs", faq:"home", signin:"join"};
   var ONHOME={};                          /* hash -> id of a section inside home */
 
   function show(name,navKey){
@@ -659,10 +661,17 @@
     var guest = $("meguest"), body = $("mebody");
     if (!guest || !body) return;                 /* page not on this build */
 
-    var navJoin = $("navjoin"), navMe = $("navme");
+    /* The nav pair follows the session, not the shelf. Somebody signed in
+       who has not opened a shelf yet is still signed in, and offering them
+       "join" would invite a second account. */
+    var inNav = !!uid;
+    [["navsignin", inNav], ["navjoin", inNav],
+     ["navshelf", !inNav], ["navsignout", !inNav]].forEach(function(pair){
+      var el = $(pair[0]);
+      if (el) el.hidden = pair[1];
+    });
+
     var signedIn = !!(uid && mine);
-    if (navJoin) navJoin.hidden = signedIn;
-    if (navMe)   navMe.hidden   = !signedIn;
 
     guest.hidden = signedIn;
     body.hidden  = !signedIn;
@@ -1551,10 +1560,31 @@
     }
     toSign.addEventListener("click", function(){ mode(true); });
     toJoin.addEventListener("click", function(){ mode(false); });
+
+    /* #signin is the join page showing the other form: the router's ALIAS
+       gets you to the page, this is what makes the hash mean "sign in".
+       Both hashes are handled, not just the new one -- otherwise pressing
+       join while the sign-in form is up would leave it up. */
+    function fromHash(){
+      var h = (location.hash || "").replace(/^#/, "");
+      if (h === "signin") mode(true);
+      else if (h === "join") mode(false);
+    }
+    window.addEventListener("hashchange", fromHash);
+    fromHash();
   })();
 
   var pSignOut = $("psignout");
   if (pSignOut) pSignOut.addEventListener("click", function(){
+    SB.auth.signOut().then(function(){
+      editingName = false;
+      location.hash = "#home";
+    });
+  });
+
+  /* The nav's own sign out, the only one a member sees without scrolling.
+     Same call as the two already on the pages. */
+  if ($("navsignout")) $("navsignout").addEventListener("click", function(){
     SB.auth.signOut().then(function(){
       editingName = false;
       location.hash = "#home";
