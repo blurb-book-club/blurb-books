@@ -377,6 +377,13 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
    reads as "there is more of this". */
 .clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 
+.teasecard p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;margin:0}
+/* Faded only when something is behind it, so a short review is not
+   dressed up as the beginning of a long one. */
+.teasecut p{-webkit-mask-image:linear-gradient(to bottom,#000 52%,rgba(0,0,0,.18) 100%);
+  mask-image:linear-gradient(to bottom,#000 52%,rgba(0,0,0,.18) 100%)}
+
 .teaser{position:relative;overflow:hidden}
 .teaser::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5.5em;
   background:linear-gradient(to bottom,rgba(255,255,255,0),var(--card) 86%);pointer-events:none}
@@ -1949,23 +1956,20 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         latest.textContent = "";
         if(all.length){
           var tease = buildCard(all[0], ps, false);
+          tease.classList.add("teasecard");
           latest.appendChild(tease);
 
-          /* Half of THIS review, not a fixed number of pixels. A one-line
-             review and a thousand-word one want very different cuts, and
-             a fixed height turns the short one into a full review with a
-             fade over the bottom of it -- which promises more and then
-             does not deliver. Measured after appending, because nothing
-             has a height until it is in the page.
+          /* Three lines of the review, not half the card. Halving the
+             card measured the wrong thing: the jacket and the title
+             are a fixed lump at the top, so on a wide screen where the
+             review runs to two lines, half the card was the lump and
+             the review never appeared at all.
 
-             The floor keeps the book and the stars above the fade: a
-             teaser that cuts off before the title tells you nothing. */
-          var full = tease.scrollHeight;
-          var cut = Math.max(170, Math.round(full * 0.5));
-          if(cut < full - 24){
-            tease.classList.add("teaser");
-            tease.style.maxHeight = cut + "px";
-          }
+             Clamping the words means the book, the stars and the
+             opening of the review always show, at any width. The last
+             line fades only when there is more behind it. */
+          /* Marked by markCut() once the page is actually on screen;
+             measuring it here would measure a hidden element. */
 
           var go = document.createElement("a");
           go.className = "btn";
@@ -1998,6 +2002,22 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
      after the cards are in the page, because nothing has a height
      before that -- and only on the wall, where the cards are clipped
      to one size on purpose. */
+  /* Is there more text than the clamp is showing? scrollHeight alone
+     cannot be trusted on a -webkit-box: sometimes it grows past the
+     clamp and sometimes it reports exactly the clamped height, which
+     silently answers "no" for a review that is plainly cut. Lifting
+     the clamp for one measurement and putting it straight back is
+     slower and right. */
+  function textIsCut(p){
+    if (!p) return false;
+    var shown = p.clientHeight;
+    var had = p.style.webkitLineClamp;
+    p.style.webkitLineClamp = "unset";
+    var full = p.scrollHeight;
+    p.style.webkitLineClamp = had;
+    return full > shown + 2;
+  }
+
   /* ---------- a review, in full ----------
      Opening the card in place made the wall jump and pushed every
      other card down the page, which is the opposite of what a grid of
@@ -2075,6 +2095,11 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       var r = all && all[ix];
       if (!r) return;
 
+      /* Kept on the element so the pass below can find its review
+         again without re-deriving which card is which. */
+      card.__review = r;
+      card.__ps = ps;
+
       /* The card is the thing people press. Hiding that behind a small
          word in the corner meant clicking a review did nothing, which
          is what a card of text with nothing to press looks like. */
@@ -2085,24 +2110,43 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         if (e.target.closest && e.target.closest("button, a")) return;
         openReview(r, ps);
       });
+    });
+    markCut();
+  }
 
-      /* The paragraph is what gets clamped, so the paragraph is what
-         has to be measured. The card never overflows -- the clamp sees
-         to that -- so asking the card would always answer no. */
+  /* Which reviews are cut, and so which need a way in from the
+     keyboard. Separate from wiring the cards because it has to run
+     again later: a hidden page has no heights, every element measures
+     zero, and a wall painted while Reviews was not on screen would
+     decide that nothing was cut. Which is exactly what happened. */
+  function markCut(){
+    [].forEach.call(document.querySelectorAll("#reviews article, #latest article"), function(card){
       var para = card.querySelector("p");
-      if (!(para && para.scrollHeight > para.clientHeight + 2)) return;
+      if (!para || !card.offsetParent) return;        /* not on screen yet */
 
-      /* Only where something is hidden, and only as a way in from the
-         keyboard: the card itself is not focusable. */
+      var old = card.querySelector(".readit");
+      var cut = textIsCut(para);
+
+      if (card.parentNode && card.parentNode.id === "latest") {
+        card.classList.toggle("teasecut", cut);
+        return;                                       /* the teaser has its own way in */
+      }
+
+      if (!cut) { if (old && old.parentNode) old.parentNode.removeChild(old); return; }
+      if (old) return;
+
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "xbtn";
+      b.className = "xbtn readit";
       b.textContent = "read it";
-      b.addEventListener("click", function(){ openReview(r, ps); });
+      b.addEventListener("click", function(){ openReview(card.__review, card.__ps); });
       var by = card.querySelector(".byline");
       (by || card).appendChild(b);
     });
   }
+
+  /* Arriving at a page is the moment its cards first have a size. */
+  window.addEventListener("hashchange", function(){ setTimeout(markCut, 0); });
 
   /* ---------- writes ---------- */
   function myDoc(){ return db.doc("reviews/" + uid); }
