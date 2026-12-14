@@ -1,0 +1,433 @@
+/* A photocopied zine: white paper, one blue ink, and highlighter yellow used
+   sparingly as a FILL to mean "you" or "now" — never as text on white.
+   Exactly three irregularities survive: tilted cards with a hard offset shadow,
+   the hand-drawn underline on h2s, and the blob-silhouette buttons. Everything
+   else is a plain pill, a circle, or a 10-16px radius. */
+:root{
+  color-scheme:light;        /* white paper, blue ink, and a yellow highlighter reserved for "you" and "now" */
+  --ink:#455CAA;             /* the logo blue, exact */
+  --ink-deep:#32408A;
+  --ink-soft:#E7ECFB;
+  --hi:#FFE45C;              /* highlighter: fills only, never text on white */
+  --paper:#FFFFFF;
+  --card:#FFFFFF;
+  --rule:#455CAA;
+  --dot:rgba(69,92,170,.09);
+  --shadow:rgba(69,92,170,.85);
+  --muted:#5F6B97;
+
+  --display:"Bagel Fat One","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito","Segoe UI",system-ui,-apple-system,sans-serif;
+  --hand:"Caveat","Bradley Hand","Comic Sans MS",cursive;
+
+  --gut:max(16px,env(safe-area-inset-left,0px));
+  --gutr:max(16px,env(safe-area-inset-right,0px));
+
+  --btn-a:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='60'%20viewBox='0%200%20200%2060'%20preserveAspectRatio='none'%3E%3Cpath%20d='M5.0%2C31.0%20C5.2%2C25.8%204.8%2C19.5%209.0%2C15.0%20C13.2%2C10.5%2021.2%2C4.0%2030.0%2C4.0%20C38.8%2C4.0%2051.0%2C14.7%2062.0%2C15.0%20C73.0%2C15.3%2085.0%2C5.8%2096.0%2C6.0%20C107.0%2C6.2%20117.7%2C16.2%20128.0%2C16.0%20C138.3%2C15.8%20148.3%2C5.0%20158.0%2C5.0%20C167.7%2C5.0%20179.7%2C11.5%20186.0%2C16.0%20C192.3%2C20.5%20195.7%2C26.8%20196.0%2C32.0%20C196.3%2C37.2%20194.3%2C43.5%20188.0%2C47.0%20C181.7%2C50.5%20168.0%2C51.2%20158.0%2C53.0%20C148.0%2C54.8%20138.3%2C59.3%20128.0%2C58.0%20C117.7%2C56.7%20107.0%2C45.2%2096.0%2C45.0%20C85.0%2C44.8%2073.0%2C56.7%2062.0%2C57.0%20C51.0%2C57.3%2039.0%2C48.8%2030.0%2C47.0%20C21.0%2C45.2%2012.2%2C48.7%208.0%2C46.0%20C3.8%2C43.3%204.8%2C36.2%205.0%2C31.0%20Z'%20fill='%23455CAA'/%3E%3C/svg%3E");
+  --btn-b:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='60'%20viewBox='0%200%20200%2060'%20preserveAspectRatio='none'%3E%3Cpath%20d='M12.0%2C34.0%20C12.3%2C29.3%2012.7%2C23.3%2018.0%2C19.0%20C23.3%2C14.7%2033.0%2C10.5%2044.0%2C8.0%20C55.0%2C5.5%2071.3%2C2.8%2084.0%2C4.0%20C96.7%2C5.2%20109.0%2C15.0%20120.0%2C15.0%20C131.0%2C15.0%20139.7%2C4.8%20150.0%2C4.0%20C160.3%2C3.2%20174.5%2C6.0%20182.0%2C10.0%20C189.5%2C14.0%20193.5%2C22.3%20195.0%2C28.0%20C196.5%2C33.7%20195.2%2C39.7%20191.0%2C44.0%20C186.8%2C48.3%20178.5%2C52.0%20170.0%2C54.0%20C161.5%2C56.0%20150.3%2C57.3%20140.0%2C56.0%20C129.7%2C54.7%20119.0%2C45.8%20108.0%2C46.0%20C97.0%2C46.2%2085.3%2C56.0%2074.0%2C57.0%20C62.7%2C58.0%2049.7%2C53.7%2040.0%2C52.0%20C30.3%2C50.3%2020.7%2C50.0%2016.0%2C47.0%20C11.3%2C44.0%2011.7%2C38.7%2012.0%2C34.0%20Z'%20fill='%23455CAA'/%3E%3C/svg%3E");
+  --btn-c:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='60'%20viewBox='0%200%20200%2060'%20preserveAspectRatio='none'%3E%3Cpath%20d='M6.0%2C26.0%20C5.5%2C21.0%206.7%2C15.7%2011.0%2C12.0%20C15.3%2C8.3%2024.2%2C3.8%2032.0%2C4.0%20C39.8%2C4.2%2049.7%2C12.8%2058.0%2C13.0%20C66.3%2C13.2%2073.7%2C4.8%2082.0%2C5.0%20C90.3%2C5.2%2099.3%2C13.8%20108.0%2C14.0%20C116.7%2C14.2%20125.0%2C5.8%20134.0%2C6.0%20C143.0%2C6.2%20153.3%2C14.5%20162.0%2C15.0%20C170.7%2C15.5%20180.3%2C7.5%20186.0%2C9.0%20C191.7%2C10.5%20195.0%2C18.8%20196.0%2C24.0%20C197.0%2C29.2%20195.3%2C35.7%20192.0%2C40.0%20C188.7%2C44.3%20183.0%2C47.3%20176.0%2C50.0%20C169.0%2C52.7%20159.0%2C56.7%20150.0%2C56.0%20C141.0%2C55.3%20131.3%2C46.0%20122.0%2C46.0%20C112.7%2C46.0%20103.3%2C56.2%2094.0%2C56.0%20C84.7%2C55.8%2075.3%2C45.2%2066.0%2C45.0%20C56.7%2C44.8%2046.7%2C55.5%2038.0%2C55.0%20C29.3%2C54.5%2019.3%2C46.8%2014.0%2C42.0%20C8.7%2C37.2%206.5%2C31.0%206.0%2C26.0%20Z'%20fill='%23455CAA'/%3E%3C/svg%3E");
+  --btn-ao:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='60'%20viewBox='0%200%20200%2060'%20preserveAspectRatio='none'%3E%3Cpath%20d='M5.0%2C31.0%20C5.2%2C25.8%204.8%2C19.5%209.0%2C15.0%20C13.2%2C10.5%2021.2%2C4.0%2030.0%2C4.0%20C38.8%2C4.0%2051.0%2C14.7%2062.0%2C15.0%20C73.0%2C15.3%2085.0%2C5.8%2096.0%2C6.0%20C107.0%2C6.2%20117.7%2C16.2%20128.0%2C16.0%20C138.3%2C15.8%20148.3%2C5.0%20158.0%2C5.0%20C167.7%2C5.0%20179.7%2C11.5%20186.0%2C16.0%20C192.3%2C20.5%20195.7%2C26.8%20196.0%2C32.0%20C196.3%2C37.2%20194.3%2C43.5%20188.0%2C47.0%20C181.7%2C50.5%20168.0%2C51.2%20158.0%2C53.0%20C148.0%2C54.8%20138.3%2C59.3%20128.0%2C58.0%20C117.7%2C56.7%20107.0%2C45.2%2096.0%2C45.0%20C85.0%2C44.8%2073.0%2C56.7%2062.0%2C57.0%20C51.0%2C57.3%2039.0%2C48.8%2030.0%2C47.0%20C21.0%2C45.2%2012.2%2C48.7%208.0%2C46.0%20C3.8%2C43.3%204.8%2C36.2%205.0%2C31.0%20Z'%20fill='%23FFFFFF'%20stroke='%23455CAA'%20stroke-width='3'%20stroke-linejoin='round'/%3E%3C/svg%3E");
+  --btn-hi:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='60'%20viewBox='0%200%20200%2060'%20preserveAspectRatio='none'%3E%3Cpath%20d='M5.0%2C31.0%20C5.2%2C25.8%204.8%2C19.5%209.0%2C15.0%20C13.2%2C10.5%2021.2%2C4.0%2030.0%2C4.0%20C38.8%2C4.0%2051.0%2C14.7%2062.0%2C15.0%20C73.0%2C15.3%2085.0%2C5.8%2096.0%2C6.0%20C107.0%2C6.2%20117.7%2C16.2%20128.0%2C16.0%20C138.3%2C15.8%20148.3%2C5.0%20158.0%2C5.0%20C167.7%2C5.0%20179.7%2C11.5%20186.0%2C16.0%20C192.3%2C20.5%20195.7%2C26.8%20196.0%2C32.0%20C196.3%2C37.2%20194.3%2C43.5%20188.0%2C47.0%20C181.7%2C50.5%20168.0%2C51.2%20158.0%2C53.0%20C148.0%2C54.8%20138.3%2C59.3%20128.0%2C58.0%20C117.7%2C56.7%20107.0%2C45.2%2096.0%2C45.0%20C85.0%2C44.8%2073.0%2C56.7%2062.0%2C57.0%20C51.0%2C57.3%2039.0%2C48.8%2030.0%2C47.0%20C21.0%2C45.2%2012.2%2C48.7%208.0%2C46.0%20C3.8%2C43.3%204.8%2C36.2%205.0%2C31.0%20Z'%20fill='%23FFE45C'%20stroke='%23455CAA'%20stroke-width='3'%20stroke-linejoin='round'/%3E%3C/svg%3E");
+  --btn-bo:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='60'%20viewBox='0%200%20200%2060'%20preserveAspectRatio='none'%3E%3Cpath%20d='M12.0%2C34.0%20C12.3%2C29.3%2012.7%2C23.3%2018.0%2C19.0%20C23.3%2C14.7%2033.0%2C10.5%2044.0%2C8.0%20C55.0%2C5.5%2071.3%2C2.8%2084.0%2C4.0%20C96.7%2C5.2%20109.0%2C15.0%20120.0%2C15.0%20C131.0%2C15.0%20139.7%2C4.8%20150.0%2C4.0%20C160.3%2C3.2%20174.5%2C6.0%20182.0%2C10.0%20C189.5%2C14.0%20193.5%2C22.3%20195.0%2C28.0%20C196.5%2C33.7%20195.2%2C39.7%20191.0%2C44.0%20C186.8%2C48.3%20178.5%2C52.0%20170.0%2C54.0%20C161.5%2C56.0%20150.3%2C57.3%20140.0%2C56.0%20C129.7%2C54.7%20119.0%2C45.8%20108.0%2C46.0%20C97.0%2C46.2%2085.3%2C56.0%2074.0%2C57.0%20C62.7%2C58.0%2049.7%2C53.7%2040.0%2C52.0%20C30.3%2C50.3%2020.7%2C50.0%2016.0%2C47.0%20C11.3%2C44.0%2011.7%2C38.7%2012.0%2C34.0%20Z'%20fill='%23FFFFFF'%20stroke='%23455CAA'%20stroke-width='3'%20stroke-linejoin='round'/%3E%3C/svg%3E");
+  --btn-co:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='200'%20height='60'%20viewBox='0%200%20200%2060'%20preserveAspectRatio='none'%3E%3Cpath%20d='M6.0%2C26.0%20C5.5%2C21.0%206.7%2C15.7%2011.0%2C12.0%20C15.3%2C8.3%2024.2%2C3.8%2032.0%2C4.0%20C39.8%2C4.2%2049.7%2C12.8%2058.0%2C13.0%20C66.3%2C13.2%2073.7%2C4.8%2082.0%2C5.0%20C90.3%2C5.2%2099.3%2C13.8%20108.0%2C14.0%20C116.7%2C14.2%20125.0%2C5.8%20134.0%2C6.0%20C143.0%2C6.2%20153.3%2C14.5%20162.0%2C15.0%20C170.7%2C15.5%20180.3%2C7.5%20186.0%2C9.0%20C191.7%2C10.5%20195.0%2C18.8%20196.0%2C24.0%20C197.0%2C29.2%20195.3%2C35.7%20192.0%2C40.0%20C188.7%2C44.3%20183.0%2C47.3%20176.0%2C50.0%20C169.0%2C52.7%20159.0%2C56.7%20150.0%2C56.0%20C141.0%2C55.3%20131.3%2C46.0%20122.0%2C46.0%20C112.7%2C46.0%20103.3%2C56.2%2094.0%2C56.0%20C84.7%2C55.8%2075.3%2C45.2%2066.0%2C45.0%20C56.7%2C44.8%2046.7%2C55.5%2038.0%2C55.0%20C29.3%2C54.5%2019.3%2C46.8%2014.0%2C42.0%20C8.7%2C37.2%206.5%2C31.0%206.0%2C26.0%20Z'%20fill='%23FFFFFF'%20stroke='%23455CAA'%20stroke-width='3'%20stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+*{box-sizing:border-box}
+body{
+  background:var(--paper); color:var(--ink-deep);
+  font-family:var(--body); font-size:17px; line-height:1.6;
+  /* two dot layers at coprime sizes, so the grain never lines up into a grid */
+  background-image:radial-gradient(var(--dot) 1.1px,transparent 1.2px),
+                   radial-gradient(var(--dot) .9px,transparent 1px);
+  background-size:19px 23px,31px 29px;
+  background-position:0 0,11px 7px;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--paper)}
+.wrap{max-width:1040px;margin:0 auto;padding-left:var(--gut);padding-right:var(--gutr)}
+img{max-width:100%}
+h1,h2,h3{text-wrap:balance;margin:0}
+p{margin:0}
+a{color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--paper)}
+.nav::after{content:"";position:absolute;left:0;right:0;bottom:-21px;height:22px;pointer-events:none;
+  background-repeat:repeat-x;background-position:left top;background-size:480px 22px;
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='22'%20viewBox='0%200%20480%2022'%20preserveAspectRatio='none'%3E%3Cpath%20d='M0,0%20L0,10%20C18,17%2038,19%2056,12%20C70,6%2084,4%2098,10%20C114,16%20130,18%20146,11%20C158,5%20170,3%20184,9%20C200,15%20218,18%20234,10%20C246,4%20258,3%20272,8%20C290,16%20308,18%20326,12%20C340,6%20352,4%20366,10%20C382,16%20398,18%20414,13%20C430,7%20462,3%20480,10%20L480,0%20Z'%20fill='%23FFFFFF'/%3E%3Cpath%20d='M0,10%20C18,17%2038,19%2056,12%20C70,6%2084,4%2098,10%20C114,16%20130,18%20146,11%20C158,5%20170,3%20184,9%20C200,15%20218,18%20234,10%20C246,4%20258,3%20272,8%20C290,16%20308,18%20326,12%20C340,6%20352,4%20366,10%20C382,16%20398,18%20414,13%20C430,7%20462,3%20480,10'%20fill='none'%20stroke='%23455CAA'%20stroke-width='2.6'%20stroke-linecap='butt'%20stroke-linejoin='round'/%3E%3C/svg%3E")}
+.nav .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;margin-right:auto}
+.brand img{width:50px;height:50px;display:block;transition:transform .4s ease}
+.brand:hover img{transform:rotate(5deg)}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.navlinks a{
+  display:block;text-decoration:none;font-weight:800;font-size:.86rem;letter-spacing:.3px;
+  text-transform:lowercase;padding:9px 18px;border:2.5px solid transparent;border-radius:999px;color:var(--ink)}
+.navlinks a:hover{border-color:var(--rule)}
+.navlinks a[aria-current="page"]{background:var(--hi);color:var(--ink-deep);border-color:var(--ink)}
+
+/* ---------- shared bits ---------- */
+.page{padding-block:50px 76px}
+.page[hidden]{display:none!important}
+.eyebrow{font-family:var(--hand);font-size:1.45rem;color:var(--ink);line-height:1.1}
+.h1{font-family:var(--display);font-size:clamp(2.5rem,8.5vw,4.6rem);line-height:.98;color:var(--ink);letter-spacing:.5px}
+.h2{font-family:var(--display);font-size:clamp(1.65rem,4.6vw,2.5rem);line-height:1.05;color:var(--ink);
+  display:inline-block}
+.h3{font-family:var(--body);font-weight:800;font-size:1.12rem;color:var(--ink-deep)}
+.lede{font-size:1.14rem;max-width:62ch}
+.muted{color:var(--muted)}
+.mark{background:var(--hi);color:var(--ink-deep);padding:.05em .3em;border-radius:2px;
+  box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.hand{font-family:var(--hand);font-size:1.35rem;color:var(--ink);line-height:1.25}
+
+/* Signature move #1: every card is the same clean shape, but none of them sits
+   square, and each carries the same hard offset shadow — a taped-down sticker. */
+.card{background:var(--card);border:2.6px solid var(--rule);border-radius:14px;
+      padding:32px;box-shadow:5px 6px 0 var(--shadow);
+      --rot:-0.7deg;transform:rotate(var(--rot));transition:transform .4s ease}
+.card:nth-child(8n+2){--rot:0.9deg}
+.card:nth-child(8n+3){--rot:-1.3deg}
+.card:nth-child(8n+4){--rot:0.5deg}
+.card:nth-child(8n+5){--rot:-0.4deg}
+.card:nth-child(8n+6){--rot:1.2deg}
+.card:nth-child(8n+7){--rot:-1deg}
+.card:nth-child(8n){--rot:0.7deg}
+.card:hover{--rot:0deg}
+.tilt-l{--rot:-1.4deg} .tilt-r{--rot:1.1deg}
+.stack{display:flex;flex-direction:column;gap:14px}
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+/* Rec cards carry a cover plus a paragraph, so three to a row squeezes the
+   text into a ribbon. Two wide columns on desktop, one on a phone. */
+.recgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:22px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.minw{min-width:0}
+
+/* Buttons are not rounded rectangles. Each is a drawn blob — an SVG silhouette
+   stretched to fit, so the outline is lopsided and the ink weight varies with it. */
+.btn{display:inline-block;font-family:var(--body);font-weight:800;font-size:1rem;cursor:pointer;
+  color:var(--paper);background:none;border:0;border-radius:0;text-decoration:none;
+  padding:19px 38px;line-height:1.15;text-align:center;
+  background-image:var(--btn-a);background-size:100% 100%;background-repeat:no-repeat;
+  filter:drop-shadow(5px 6px 0 var(--hi));
+  transition:transform .2s ease,filter .2s ease}
+.btn:nth-of-type(2n){background-image:var(--btn-b)}
+.btn:nth-of-type(3n){background-image:var(--btn-c)}
+.btn.ghost{color:var(--ink);background-image:var(--btn-ao);filter:drop-shadow(5px 6px 0 var(--ink-soft))}
+.btn.ghost:nth-of-type(2n){background-image:var(--btn-bo)}
+.btn.ghost:nth-of-type(3n){background-image:var(--btn-co)}
+/* the two buttons in the hero are a pair, so they wear the same wobble:
+   --btn-ao is the outline of the very same blob as --btn-a */
+.hero .btn.ghost{background-image:var(--btn-ao)}
+.btn:hover,.btn:focus-visible{transform:translate(3px,4px) rotate(-1.2deg);
+  filter:drop-shadow(1px 2px 0 var(--hi))}
+.btn.ghost:hover,.btn.ghost:focus-visible{filter:drop-shadow(1px 2px 0 var(--ink-soft))}
+/* The choice between a review and a recommendation is one decision, so
+   the two sit side by side at every width. A .row would wrap them on a
+   phone the moment the pair is wider than the screen, and a stacked
+   pair reads as two separate offers rather than one either/or. */
+#whatnow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#whatnow .btn{width:100%;padding:15px 8px;font-size:.92rem}
+@media (max-width:420px){#whatnow .btn{font-size:.8rem;padding:14px 4px}}
+
+/* The same blob as .ghost, filled with the highlighter. For the one
+   action on a card that is worth taking, where an outline button next
+   to a disabled outline button reads as two of the same thing. */
+.btn.hi{color:var(--ink-deep);background-image:var(--btn-hi);
+  filter:drop-shadow(5px 6px 0 var(--ink-soft))}
+.btn.hi:hover,.btn.hi:focus-visible{filter:drop-shadow(1px 2px 0 var(--ink-soft))}
+/* And the done state steps back rather than competing. */
+.btn[disabled]{opacity:.5;cursor:default;filter:none}
+.btn[disabled]:hover{transform:none;filter:none}
+.btn:nth-of-type(2n):hover{transform:translate(3px,4px) rotate(1.4deg)}
+.pill{display:inline-block;font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.09em;
+  border:2.5px solid var(--rule);border-radius:999px;padding:6px 17px;color:var(--ink)}
+.pill.now{background:var(--hi);border-color:var(--ink);color:var(--ink-deep)}
+.tape{display:block;width:110px;height:24px;background:var(--hi);border:2px solid var(--rule);
+  margin:-34px auto 10px;transform:rotate(-2.2deg);opacity:.95;border-radius:2px}
+
+/* ---------- hero ---------- */
+.hero{display:grid;grid-template-columns:1fr .85fr;gap:36px;align-items:center;padding-block:10px 6px}
+/* The headline is the loudest thing on the page; the badge is a mark beside it,
+   not a second headline — hence the size gap between the two. */
+.hero .h1{font-size:clamp(2rem,5.2vw,3.1rem)}
+.hero .badge{justify-self:center}
+.hero .badge img{width:min(360px,58vw);height:auto;display:block}
+@media (max-width:760px){ .hero{grid-template-columns:1fr} .hero .badge{order:-1} }
+
+/* ---------- reading-now banner ---------- */
+/* One wide card: real cover on the left, the blurb on the right. Under 640px
+   it stacks so the cover is not squeezed down to a thumbnail. */
+.banner-in{display:grid;grid-template-columns:150px 1fr;gap:26px;align-items:center;margin-top:18px}
+.bancover{width:150px;height:auto;display:block;border:2.5px solid var(--rule);
+  border-radius:6px;box-shadow:5px 6px 0 var(--shadow)}
+@media (max-width:640px){
+  .banner-in{grid-template-columns:1fr;gap:18px;justify-items:start}
+  .bancover{width:124px}
+}
+
+/* ---------- books ---------- */
+.book{display:grid;grid-template-columns:92px 1fr;gap:16px;align-items:start}
+.cover{aspect-ratio:2/3;max-width:100%;border:2.5px solid var(--rule);border-radius:6px;
+  background:var(--ink-soft);display:grid;place-items:center;padding:7px;text-align:center;
+  font-family:var(--display);font-size:.66rem;line-height:1.15;color:var(--ink);overflow:hidden}
+/* A book shown with its cover: the jacket on the left, everything said
+   about it on the right. The .cover rule above already draws a tinted
+   card with the title set in it, which is exactly what a book with no
+   jacket should look like — so the fallback needed no new design. */
+.bookrow{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:start}
+.bookrow .cover{width:62px}
+.bookrow img.cover{height:93px;object-fit:cover;padding:0}
+.bookrow .said{min-width:0;display:flex;flex-direction:column;gap:9px}
+@media (max-width:420px){
+  .bookrow{grid-template-columns:52px 1fr;gap:11px}
+  .bookrow .cover{width:52px}
+  .bookrow img.cover{height:78px}
+}
+
+/* Choosing the cover while writing the review. Dashed, because it is a
+   suggestion the writer can overrule, not a field they filled in. */
+.coverpick{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:center;
+  border:2px dashed var(--rule);border-radius:10px;padding:12px 14px}
+.coverpick .cover{width:62px}
+.coverpick img.cover{height:93px;object-fit:cover;padding:0}
+.coverpick .btns{display:flex;gap:9px;flex-wrap:wrap}
+
+.shelf{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.shelf li{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;padding:13px 0 18px;
+  border-bottom:1px solid var(--ink-soft)}
+.shelf li:last-child{border-bottom:0;padding-bottom:4px}
+.shelf .t{font-weight:800}
+.shelf .m{font-size:.86rem;color:var(--muted);margin-left:auto}
+
+/* ---------- poll ---------- */
+.poll{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.opt{width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;position:relative;
+  background:var(--card);border:2.5px solid var(--rule);border-radius:14px;
+  padding:15px 22px;overflow:hidden}
+.opt .bar{position:absolute;inset:0 auto 0 0;background:var(--ink-soft);width:0;transition:width .45s ease}
+.opt .lab,.opt .pct{position:relative;font-weight:800}
+.opt .pct{float:right;font-variant-numeric:tabular-nums}
+.opt[aria-pressed="true"]{box-shadow:4px 4px 0 var(--shadow)}
+.opt[aria-pressed="true"] .bar{background:var(--hi)}
+.opt:hover{background:var(--ink-soft)}
+/* Nobody without a shelf can vote, so those buttons are disabled rather
+   than hidden — you can still see where the count stands. */
+.opt:disabled{cursor:default}
+.opt:disabled:hover{background:var(--card)}
+
+/* ---------- how it works ---------- */
+.steps{list-style:none;counter-reset:s;margin:0;padding:0;display:grid;gap:14px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+.steps li::before{content:counter(s);font-family:var(--display);font-size:1.5rem;color:var(--paper);
+  background:var(--ink);width:48px;height:48px;display:grid;place-items:center;
+  border-radius:50%}
+
+/* ---------- footer ---------- */
+.foot{position:relative;margin-top:40px}
+.foot::before{content:"";position:absolute;left:0;right:0;top:-11px;height:22px;pointer-events:none;
+  background-repeat:repeat-x;background-position:left top;background-size:480px 22px;
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='22'%20viewBox='0%200%20480%2022'%20preserveAspectRatio='none'%3E%3Cpath%20d='M0,10%20C18,17%2038,19%2056,12%20C70,6%2084,4%2098,10%20C114,16%20130,18%20146,11%20C158,5%20170,3%20184,9%20C200,15%20218,18%20234,10%20C246,4%20258,3%20272,8%20C290,16%20308,18%20326,12%20C340,6%20352,4%20366,10%20C382,16%20398,18%20414,13%20C430,7%20462,3%20480,10'%20fill='none'%20stroke='%23455CAA'%20stroke-width='2.6'%20stroke-linecap='butt'%20stroke-linejoin='round'/%3E%3C/svg%3E")}
+.foot .wrap{padding-block:26px 40px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.foot .hand{margin-right:auto}
+.foot .copyline{margin-right:auto}
+/* Instagram mark: inherits the ink colour, tilts a touch on hover. */
+/* Written as ".navlinks a.meicon", not ".meicon", on purpose: ".navlinks a"
+   pads every link 9px/18px to make the text pills, and a lone class loses
+   to it on specificity. That padding was what pushed the figure up and to
+   the right of its own circle — it could not shrink below 18px either side,
+   so the "circle" was really a 41x38 ellipse with the glyph centred in what
+   little room was left. */
+.navlinks a.meicon{display:inline-grid;place-items:center;padding:0;
+  width:38px;height:38px;box-sizing:border-box;border-radius:50%;
+  border:2.5px solid var(--ink);color:var(--ink);background:var(--paper)}
+.navlinks a.meicon svg{display:block}
+.navlinks a.meicon:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+/* Must be restated here. ".navlinks a[aria-current]" has the same weight as
+   the rule above and loses only because it appears earlier in the file, so
+   without this the icon would never light up on its own page. */
+.navlinks a.meicon[aria-current="page"]{background:var(--hi);color:var(--ink-deep);
+  border-color:var(--ink)}
+.iglink{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;
+  color:var(--ink);border:2.2px solid var(--rule);background:var(--paper);
+  transition:transform .18s ease,background .18s ease}
+.iglink:hover,.iglink:focus-visible{background:var(--hi);transform:rotate(-6deg) scale(1.06)}
+.copyline{font-size:.84rem;color:var(--muted)}
+.note{font-size:.84rem;color:var(--muted);margin-top:8px}
+
+/* ---------- phones ----------
+   The header keeps all four links on one line beside the logo, with the
+   full "beyond the blurb" label at every width. To make that fit on a
+   phone the logo shrinks and the pills tighten; below that the links can
+   scroll sideways, so a very narrow phone never ends up scrolling the
+   whole page sideways. */
+
+@media (max-width:620px){
+  .nav .wrap{flex-wrap:nowrap;gap:8px;padding-block:8px}
+  .brand img{width:34px;height:34px}
+  .navlinks{flex-wrap:nowrap;gap:0;overflow-x:auto;scrollbar-width:none}
+  .navlinks::-webkit-scrollbar{display:none}
+  .navlinks a{padding:7px 9px;font-size:.72rem;letter-spacing:0;border-width:2px;white-space:nowrap}
+}
+
+@media (max-width:560px){
+  /* 32px of card padding on a 390px screen leaves a very narrow column */
+  .card{padding:22px}
+  .hero{gap:20px}
+  .hero .badge img{width:min(300px,52vw)}
+  .btn{padding:17px 28px}
+  .opt{padding:13px 16px}
+  .whoami{gap:10px}
+  .bancover{width:120px}
+  /* a 92px cover beside text in a 390px card leaves a ribbon three words
+     wide, so the cover goes above the writing instead */
+  .book{grid-template-columns:1fr;gap:12px}
+  .book .cover{width:84px}
+}
+
+@media (max-width:360px){
+  .brand img{width:30px;height:30px}
+  .navlinks a{padding:6px 7px;font-size:.68rem}
+  .card{padding:18px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+  .card{--rot:0deg}
+  .hero .badge img,.brand img,.brand:hover img,.tape{transform:none}
+  .btn:hover,.btn:focus-visible,.btn:nth-of-type(2n):hover{transform:none}
+}
+
+/* ---------- forms ---------- */
+.field{font:inherit;padding:11px 13px;border:2.5px solid var(--rule);border-radius:10px;
+  background:var(--card);color:inherit;width:100%;display:block}
+textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:12px}
+.flabel{font-weight:800;font-size:.9rem;color:var(--ink-deep)}
+.consent{display:grid;grid-template-columns:auto 1fr;gap:11px;align-items:start;
+  cursor:pointer;padding:13px 15px;border:2.5px solid var(--rule);border-radius:12px;
+  background:var(--paper-soft,transparent);font-size:.92rem;line-height:1.5}
+.consent:focus-within{border-color:var(--ink-deep)}
+.consent input{width:21px;height:21px;margin:1px 0 0;accent-color:var(--ink-deep);cursor:pointer;flex:none}
+.consent .muted{display:block;font-size:.84rem;margin-top:3px}
+
+/* ---------- shelves & reviews ---------- */
+.whoami{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:18px;
+  border-bottom:1px solid var(--ink-soft)}
+.whoami img{width:46px;height:46px;display:block;background:var(--ink-soft);
+  border:2.5px solid var(--rule);border-radius:50%}
+/* The profile page has no photo, so the initial stands in for one. Same
+   circle as the picture would be, so the row lines up either way. */
+.avatar{width:46px;height:46px;flex:none;display:grid;place-items:center;
+  background:var(--ink-soft);border:2.5px solid var(--rule);border-radius:50%;
+  font-family:var(--display);font-size:1.15rem;color:var(--ink-deep);line-height:1}
+.whoami strong{font-family:var(--display);font-size:1.12rem;color:var(--ink);font-weight:400}
+.stars{display:flex;gap:7px;flex-wrap:wrap}
+.star{appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;line-height:1;
+  width:40px;height:40px;display:grid;place-items:center;font-size:1.05rem;
+  border:2.5px solid var(--rule);background:var(--card);color:var(--ink);
+  border-radius:50%;transition:transform .18s ease,background .15s ease}
+.star[data-on="1"]{background:var(--hi);color:var(--ink-deep)}
+/* Half a star is half the button filled, which says what it is without
+   needing a glyph that half the world's fonts do not have. */
+.star[data-on="half"]{background:linear-gradient(to right,var(--hi) 0 50%,var(--card) 50% 100%);
+  color:var(--ink-deep)}
+.star:hover{transform:scale(1.07)}
+
+.rating{font-size:1.02rem;color:var(--ink);letter-spacing:.14em;line-height:1;
+  display:inline-flex;gap:.14em}
+/* Each star is an outline with a filled one laid over it. A half is the
+   same filled star clipped down the middle -- no half-star character
+   exists that renders the same way everywhere, and a fraction drawn as
+   "3.5" next to five symbols reads as two different ratings. */
+.rating .s{position:relative;display:inline-block;width:1em;height:1em;line-height:1}
+.rating .s::before{content:"\2606";position:absolute;inset:0}
+.rating .s.full::before{content:"\2605"}
+.rating .s.half::after{content:"\2605";position:absolute;left:0;top:0;
+  width:50%;overflow:hidden;white-space:nowrap}
+.byline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
+.byline img{width:34px;height:34px;display:block;background:var(--ink-soft);
+  border:2.2px solid var(--rule);border-radius:50%}
+.byline .hand{font-size:1.2rem}
+.xbtn{appearance:none;-webkit-appearance:none;background:none;border:0;cursor:pointer;font:inherit;
+  font-size:.8rem;font-weight:800;color:var(--muted);text-decoration:underline;padding:4px 0;margin-left:auto}
+.xbtn:hover{color:var(--ink)}
+.empty{font-family:var(--hand);font-size:1.45rem;color:var(--ink);line-height:1.3}
+.subhead{font-family:var(--display);font-size:clamp(1.4rem,3.6vw,1.95rem);line-height:1.05;color:var(--ink)}
+
+/* ---------- text that is longer than the room for it ----------
+   Two different jobs, deliberately not one shared component.
+
+   .clamp cuts a paragraph to a few lines and a button puts the rest
+   back. Nothing is hidden that one press does not return, so the
+   clamp is laid on in script and the full text stays in the markup:
+   with no JavaScript the whole thing simply shows.
+
+   .teaser is the other job -- a review cut off mid-sentence on
+   purpose, fading out under a button that goes somewhere else. The
+   fade is the honest part: a hard crop looks like a bug, a fade
+   reads as "there is more of this". */
+.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+.teasecard p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;margin:0}
+/* Faded only when something is behind it, so a short review is not
+   dressed up as the beginning of a long one. */
+.teasecut p{-webkit-mask-image:linear-gradient(to bottom,#000 52%,rgba(0,0,0,.18) 100%);
+  mask-image:linear-gradient(to bottom,#000 52%,rgba(0,0,0,.18) 100%)}
+
+.teaser{position:relative;overflow:hidden}
+.teaser::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5.5em;
+  background:linear-gradient(to bottom,rgba(255,255,255,0),var(--card) 86%);pointer-events:none}
+.teaserwrap{display:flex;flex-direction:column;gap:14px}
+
+/* ---------- recommendations ----------
+   The count is the point of the page, so it is the loudest thing on
+   the card: a number, then the word, then the book. */
+.recform{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;align-items:end}
+@media (max-width:620px){.recform{grid-template-columns:1fr}}
+.reccount{display:inline-flex;align-items:baseline;gap:6px;font-family:var(--body);
+  font-weight:800;font-size:.9rem;color:var(--ink);background:var(--ink-soft);
+  border-radius:999px;padding:5px 13px}
+.reccount b{font-family:var(--display);font-size:1.15rem;font-weight:400;line-height:1}
+.recmine{font-size:.9rem;color:var(--muted)}
+
+/* ---------- the wall of reviews ----------
+   Every card the same size, because a grid of cards that are not is a
+   grid you scan by height instead of by book. The height is fixed
+   rather than stretched to the tallest, so a single long review
+   cannot set the size of every other card on the page.
+
+   Three lines of the review, and the byline pinned to the bottom so
+   it lands in the same place on every card. Anything longer gets a
+   "read more" and opens where it stands -- a review nobody can finish
+   reading is not a review, it is a tease. */
+.wall{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));
+  align-items:start}
+/* 256px was too small for what a card holds -- jacket, title, three
+   lines and a byline came to 280 -- so the byline was being clipped
+   against the bottom edge with five pixels under it. Taller, and a
+   little less padding than a full-size card needs, so the extra
+   height goes to the words rather than to the margins. */
+.wall article{height:286px;padding:24px;overflow:hidden;
+  display:flex;flex-direction:column;gap:9px}
+.wall article .h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden}
+/* flex:none or the column squeezes three lines into two and the clamp
+   gets the blame for it. */
+.wall article p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;font-size:.95rem;flex:none}
+.wall article .byline{margin-top:auto}
+
+/* ---------- a review, in full ---------- */
+#readbox{border:2.6px solid var(--rule);border-radius:16px;padding:0;
+  width:min(620px,calc(100vw - 32px));max-height:min(82vh,760px);
+  background:var(--card);color:var(--text);overflow:hidden}
+#readbox::backdrop{background:rgba(69,92,170,.34)}
+#readbox .readtop{display:flex;align-items:flex-start;gap:14px;justify-content:space-between;
+  padding:18px 20px 12px;border-bottom:1px solid var(--ink-soft);position:sticky;top:0;
+  background:var(--card)}
+#readbox #readbody{padding:16px 20px 22px;overflow:auto;max-height:calc(min(82vh,760px) - 70px);
+  display:flex;flex-direction:column;gap:14px}
+#readbox #readbody p{margin:0;white-space:pre-wrap}
+#readbox .h3{margin:0}
