@@ -408,7 +408,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 
    Three lines of the review, and the byline pinned to the bottom so
    it lands in the same place on every card. Anything longer gets a
-   "read it" and opens where it stands -- a review nobody can finish
+   "read more" and opens where it stands -- a review nobody can finish
    reading is not a review, it is a tease. */
 .wall{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));
   align-items:start}
@@ -1138,7 +1138,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       revEmpty=$("revempty"), meName=$("mename"), meCount=$("mecount"), meAv=$("meav");
 
   var db=null, user=null, uid=null, canWrite=null, amOwner=false;
-  var rows=[], mine=null, stars=0, busy=false, armed=null, ready=false, editingName=false;
+  var rows=[], mine=null, stars=0, busy=false, ready=false, editingName=false;
   var MAX_PER_SHELF=60;
 
   /* ---------- star picker ---------- */
@@ -1855,7 +1855,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
        only, clipped and faded under a button. Building them from one
        function is the point -- a teaser rendered by a second copy of
        this code is a teaser of something nobody will see. */
-    var buildCard=function(r, ps, full){
+    var buildCard=function(r, ps){
       var card=document.createElement("article");
       card.className="card minw stack";
       card.style.gap="11px";
@@ -1904,43 +1904,18 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
         by.appendChild(edm);
       }
 
-      /* A teaser is a picture of a review, not a working one: the follow
-         and remove buttons belong with the real thing, one click away. */
-      if(full){
-        var fb = followBtn(r.uid);
-        if(fb) by.appendChild(fb);
-
-        /* Editing is yours alone. An admin can take a review down --
-           that is moderation -- but rewriting somebody's words under
-           their own name is not moderation, it is impersonation. */
-        if(uid && r.uid===uid){
-          var ed=document.createElement("button");
-          ed.type="button"; ed.className="xbtn";
-          ed.textContent="edit";
-          ed.addEventListener("click",function(){ editReview(r.it.id); });
-          by.appendChild(ed);
-        }
-
-        if(uid && (r.uid===uid || amOwner)){
-          var x=document.createElement("button");
-          x.type="button"; x.className="xbtn";
-          var key=r.uid+"/"+(r.it.id||"");
-          var isArmed = armed===key;
-          x.textContent = isArmed ? "yes, take it down" : "remove";
-          x.addEventListener("click",function(){
-            if(armed!==key){ armed=key; render(); return; }
-            armed=null; removeItem(r.uid, r.it.id);
-          });
-          by.appendChild(x);
-        }
-      }
+      /* Nothing else. A card on the wall says what the book is, what
+         somebody thought and who they are, and the only thing to do
+         with it is read it. Following lives on the member's own page,
+         a click away through their name; editing and removing live on
+         your own shelf, where the thing being changed is yours. */
       card.appendChild(by);
       return card;
     };
 
     var paint=function(ps){
       box.textContent="";
-      all.forEach(function(r){ box.appendChild(buildCard(r, ps, true)); });
+      all.forEach(function(r){ box.appendChild(buildCard(r, ps)); });
       wireWall(box, ps, all);
 
       var allEmpty = $("allempty"), allCount = $("allcount");
@@ -1955,7 +1930,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       if(latest){
         latest.textContent = "";
         if(all.length){
-          var tease = buildCard(all[0], ps, false);
+          var tease = buildCard(all[0], ps);
           tease.classList.add("teasecard");
           latest.appendChild(tease);
 
@@ -1998,7 +1973,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     }
   }
 
-  /* A "read it" only where there is something left to read. Measured
+  /* A "read more" only where there is something left to read. Measured
      after the cards are in the page, because nothing has a height
      before that -- and only on the wall, where the cards are clipped
      to one size on purpose. */
@@ -2138,7 +2113,7 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       var b = document.createElement("button");
       b.type = "button";
       b.className = "xbtn readit";
-      b.textContent = "read it";
+      b.textContent = "read more";
       b.addEventListener("click", function(){ openReview(card.__review, card.__ps); });
       var by = card.querySelector(".byline");
       (by || card).appendChild(b);
