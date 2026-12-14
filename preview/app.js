@@ -1661,6 +1661,21 @@
 
     var chosen = myVote();
 
+    /* Results stay shut until you have voted.
+
+       The reason is that a running tally changes the vote it is
+       measuring: four people have picked Hotel du Lac is an argument,
+       and it arrives before you have made up your own mind. Casting a
+       vote is what opens them, so everybody answers the same question.
+
+       Taking your vote back closes them again, which is the honest
+       behaviour -- otherwise voting once would be a way of buying a
+       permanent look at the standings.
+
+       How many have voted is NOT a result and stays visible: it says
+       how busy the ballot is without saying which way it is going. */
+    var revealed = !!chosen;
+
     [].forEach.call(el.querySelectorAll("button.opt"), function(b){
       var key = b.getAttribute("data-opt");
       var n = counts[key] || 0;
@@ -1668,8 +1683,10 @@
          bars say less than nothing -- they look like a result. So the
          percentages stay as the em dash they ship with until the first
          vote is in. */
-      var pct = total ? Math.round((n / total) * 100) : null;
+      var pct = (revealed && total) ? Math.round((n / total) * 100) : null;
 
+      /* A bar with any width at all is a result, so it stays at zero
+         until the results are open. */
       var bar = b.querySelector(".bar");
       if (bar) bar.style.width = (pct === null ? 0 : pct) + "%";
 
@@ -1693,16 +1710,18 @@
     });
 
     if (msg) {
+      /* How many have voted is shown in every state -- that was the one
+         thing the poll never said. Which way they voted is shown only
+         to somebody who has voted. total is a number counted here, so
+         there is nothing to escape. */
+      var tally = total ? ("  " + total + (total === 1 ? " vote" : " votes") + " so far.") : "";
+
       if (!ready)       msg.textContent = "";
-      /* The total is shown to everyone, voted or not, signed in or not --
-         it was the one state that never said how many had voted. total is
-         a number counted here, so there is nothing to escape. */
       else if (!uid)    msg.innerHTML = '<a href="#join">Join the club</a> or sign in to vote.'
                                       + (total ? '  ' + total + (total === 1 ? ' vote' : ' votes') + ' so far.' : '');
-      else if (chosen)  msg.textContent = "Your vote is in. Press another to change it."
-                                        + (total ? "  " + total + (total === 1 ? " vote so far." : " votes so far.") : "");
+      else if (chosen)  msg.textContent = "Your vote is in. Press another to change it." + tally;
       else              msg.textContent = total
-                                        ? total + (total === 1 ? " vote so far." : " votes so far.")
+                                        ? "Results appear after you vote." + tally
                                         : "Nobody has voted yet. Go first.";
     }
   }
