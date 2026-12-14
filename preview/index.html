@@ -2867,21 +2867,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     }
   }
 
-  /* How many members in all have pushed each book, so a profile can say
-     whether a recommendation is a lone voice or a chorus. Built from the
-     same rows the Our Recs tally uses. */
-  function recCounts(){
-    var by = {};
-    recRows.forEach(function(r){
-      var k = recKey(r.title, r.author);
-      by[k] = by[k] || {};
-      by[k][r.user_id] = true;
-    });
-    var out = {};
-    Object.keys(by).forEach(function(k){ out[k] = Object.keys(by[k]).length; });
-    return out;
-  }
-
   /* One list, both profiles, and on your own it can be undone from
      here. Both this and the list on Our Recs call the same
      unrecommend(), so there are two doors onto one room rather than
@@ -2903,7 +2888,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
     mineRows.sort(function(a, b){
       return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
     });
-    var counts = recCounts();
 
     if (wrap) wrap.hidden = !mineRows.length;
     if (empty) empty.hidden = mineRows.length > 0;
@@ -2921,15 +2905,6 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
       t.className = "t";
       t.textContent = r.title + (r.author ? " \u2014 " + r.author : "");
       li.appendChild(t);
-
-      var others = (counts[recKey(r.title, r.author)] || 1) - 1;
-      if (others > 0) {
-        var m = document.createElement("span");
-        m.className = "m";
-        m.textContent = others === 1 ? "1 other recommends it"
-                                     : others + " others recommend it";
-        li.appendChild(m);
-      }
 
       if (uid && r.user_id === uid) {
         /* Your own: the way to undo it, where the thing itself is. */
