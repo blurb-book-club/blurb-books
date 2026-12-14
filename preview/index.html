@@ -461,6 +461,11 @@
             <div class="byline"><span class="muted" id="ustats"></span></div>
           </div>
         </div>
+
+        <!-- The reader card. Built entirely in script, and hidden until
+             there is something in it: a member who has filled nothing in
+             should look quiet, not unfinished. -->
+        <div class="readercard" id="ucard" hidden></div>
         <div class="stack" style="gap:10px" id="urecwrap" hidden>
           <div class="row" style="justify-content:space-between">
             <h2 class="h2" style="font-size:1.5rem" id="urechead"></h2>
@@ -488,6 +493,14 @@
           <span class="muted" id="ufolcount"></span>
         </div>
         <ul id="ufollowing" class="shelf"></ul>
+      </section>
+
+      <section class="stack" style="gap:16px" id="ufanswrap" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">Followers</h2>
+          <span class="muted" id="ufanscount"></span>
+        </div>
+        <ul id="ufans" class="shelf"></ul>
       </section>
     </div>
 
@@ -533,9 +546,78 @@
           </p>
         </div>
 
+        <div class="readercard" id="pcard" hidden></div>
+
         <div class="row">
           <a class="btn" href="#blurb">Write a review</a>
           <button class="btn ghost" id="psignout" type="button">Sign out</button>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           The reader card, editable
+
+           Everything here is optional and saved together by one button.
+           One button rather than five is deliberate: five separate saves
+           is five chances to half-finish, and this is one thought about
+           yourself, not five settings.
+           =============================================================== -->
+      <section class="card minw stack" style="gap:18px" id="cardedit">
+        <div class="stack" style="gap:6px">
+          <h2 class="h2" style="font-size:1.6rem">Your reader card</h2>
+          <p class="note" style="margin:0">
+            All optional, and all visible on your public profile. Anything you
+            leave empty simply doesn&rsquo;t show.
+          </p>
+        </div>
+
+        <div class="stack" style="gap:6px">
+          <label class="flabel" for="cardbio">A short bio</label>
+          <textarea class="field" id="cardbio" rows="2" maxlength="140"
+                    placeholder="What you read, in a sentence."></textarea>
+          <span class="note" id="cardbiocount" style="margin:0" aria-live="polite"></span>
+        </div>
+
+        <div class="stack" style="gap:8px">
+          <span class="flabel" id="cardgenreslabel">Genres you read</span>
+          <div class="chips pick" id="cardgenres" role="group"
+               aria-labelledby="cardgenreslabel"></div>
+        </div>
+
+        <div class="stack" style="gap:8px">
+          <label class="flabel" for="cardauthorin">Favourite authors</label>
+          <div class="row" style="gap:8px">
+            <input class="field" id="cardauthorin" type="text" maxlength="80"
+                   placeholder="One at a time" style="flex:1 1 180px">
+            <button class="btn ghost" type="button" id="cardauthoradd">Add</button>
+          </div>
+          <div class="chips" id="cardauthorlist"></div>
+          <span class="note" id="cardauthornote" style="margin:0"></span>
+        </div>
+
+        <div class="stack" style="gap:8px">
+          <span class="flabel">Reading now</span>
+          <div class="twoup">
+            <input class="field" id="cardreadt" type="text" maxlength="120" placeholder="Title"
+                   aria-label="Title of the book you are reading now">
+            <input class="field" id="cardreada" type="text" maxlength="80" placeholder="Author"
+                   aria-label="Author of the book you are reading now">
+          </div>
+        </div>
+
+        <div class="stack" style="gap:8px">
+          <span class="flabel">The book that made you a reader</span>
+          <div class="twoup">
+            <input class="field" id="cardstartt" type="text" maxlength="120" placeholder="Title"
+                   aria-label="Title of the book that made you a reader">
+            <input class="field" id="cardstarta" type="text" maxlength="80" placeholder="Author"
+                   aria-label="Author of the book that made you a reader">
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn" type="button" id="cardsave">Save your card</button>
+          <span class="note" id="cardmsg" style="margin:0" aria-live="polite"></span>
         </div>
       </section>
 
@@ -550,6 +632,14 @@
           <strong>follow</strong> button under every review &mdash; press it and that
           reader&rsquo;s books start showing up here.
         </p>
+      </section>
+
+      <section class="stack" style="gap:16px" id="pfanswrap" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">Your followers</h2>
+          <span class="muted" id="pfanscount"></span>
+        </div>
+        <ul id="pfans" class="shelf"></ul>
       </section>
 
       <section class="stack" style="gap:16px" id="pfeedwrap" hidden>

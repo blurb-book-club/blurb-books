@@ -458,3 +458,50 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   display:flex;flex-direction:column;gap:14px}
 #readbox #readbody p{margin:0;white-space:pre-wrap}
 #readbox .h3{margin:0}
+
+/* ---------- the reader card (Phase 2) ---------- */
+
+/* The card on a profile. It sits inside the identity card and is only
+   ever drawn when there is something in it, so it needs a top rule to
+   separate it from the name above rather than a box of its own -- a
+   second box inside the first would read as a different section. */
+.readercard{display:flex;flex-direction:column;gap:13px;
+  padding-top:14px;border-top:2.5px dashed var(--rule)}
+.readercard .cardbio{margin:0;font-size:1rem;line-height:1.55}
+
+/* Chips. One shape for genres and authors both, because they are the
+   same kind of thing on the page: a short fact about a person. The
+   pressable ones are buttons and say so with aria-pressed, which is
+   also what the yellow fill is keyed to -- the state is in one place,
+   where a screen reader reads it too. */
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--body);font-weight:800;font-size:.84rem;line-height:1;
+  padding:8px 13px;border:2.5px solid var(--rule);border-radius:999px;
+  background:var(--card);color:var(--ink-deep)}
+.chips.quiet .chip{font-weight:700;color:var(--muted);border-style:dashed}
+.chip .x{font-size:1.05rem;line-height:1;color:var(--muted)}
+
+button.chip{cursor:pointer}
+button.chip:hover{background:var(--ink-soft)}
+button.chip:focus-visible{outline:3px solid var(--ink-deep);outline-offset:2px}
+.chip.pickable[aria-pressed="true"]{background:var(--hi);border-color:var(--ink-deep)}
+button.chip:disabled{cursor:default;opacity:.55}
+
+/* The two single books. A grid rather than a flex row so that the pair
+   sit in equal columns on a wide screen and stack on a phone, which is
+   the same two-up the sign in / join pair uses. */
+.cardbooks{display:grid;gap:14px}
+@media (min-width:620px){.cardbooks{grid-template-columns:1fr 1fr}}
+.cardbook{display:flex;flex-direction:column;gap:7px}
+.cardbooklabel{font-family:var(--body);font-weight:800;font-size:.76rem;
+  letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.cardbook .bookrow{display:grid;grid-template-columns:62px 1fr;gap:12px;align-items:start}
+
+/* Title and author side by side where there is room, stacked where
+   there is not. */
+.twoup{display:grid;gap:10px}
+@media (min-width:520px){.twoup{grid-template-columns:1.4fr 1fr}}
+
+/* 140 characters does not need the full review-sized box. */
+#cardbio{min-height:76px}

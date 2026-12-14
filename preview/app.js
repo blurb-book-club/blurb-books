@@ -167,15 +167,21 @@
      the fix then is a query with an `in` list -- but building that now
      would be inventing a problem. */
 
-  var following = {};      /* followee uid -> true, for me */
-  var followers = {};      /* uid -> how many people follow them */
+  var following  = {};     /* followee uid -> true, for me */
+  var followers  = {};     /* uid -> how many people follow them */
+  var followedBy = {};     /* uid -> [ids of the people who follow them] */
 
   function loadFollows(){
-    following = {}; followers = {};
+    following = {}; followers = {}; followedBy = {};
     return SB.from("follows").select("follower_id,followee_id").then(function(res){
       if (res.error) return;
       (res.data || []).forEach(function(r){
         followers[r.followee_id] = (followers[r.followee_id] || 0) + 1;
+        /* The same rows, kept the other way round. "Who they follow"
+           was already a filter over what is on the page; a Followers
+           list is the identical table read in the other direction, so
+           it costs no extra query. */
+        (followedBy[r.followee_id] = followedBy[r.followee_id] || []).push(r.follower_id);
         if (uid && r.follower_id === uid) following[r.followee_id] = true;
       });
     }, function(){});
@@ -477,6 +483,393 @@
      ========================================================= */
   var VIEWING = null;
 
+
+  /* ==================================================================
+     The reader card  (Phase 2)
+
+     Five optional things a member may say about themselves. Optional is
+     the whole design: every field starts empty, an empty field simply
+     does not appear on a public profile, and nobody is ever asked to
+     fill one in before they can use the site.
+
+     The fields live on public.shelves, added by
+     supabase/migrations/001_reader_card.sql.
+     ================================================================== */
+
+  /* The thirteen, spelled once. The same list is in the database as a
+     check constraint, and these two must agree: a genre typed here that
+     the constraint does not know is a save that fails at the last
+     moment, which is the worst place to find out. */
+  var GENRES = [
+    "Literary fiction", "Crime & thriller", "Fantasy & sci-fi", "Romance",
+    "Comics & graphic novels", "Classics", "Biography & memoir",
+    "Science & ideas", "Self-help & psychology", "Horror", "Young adult",
+    "History & politics", "Poetry"
+  ];
+
+  var BIO_MAX = 140, AUTHORS_MAX = 5;
+
+  /* A partial write, on purpose. update() sets the columns it is given
+     and leaves every other one alone, which is what a page editing five
+     fields should do. The review save upserts the whole row and has to
+     carry the card through by hand; this one does not. */
+  function saveCard(patch){
+    if (!SB || !uid) return Promise.reject({ code: "signed_out" });
+    return SB.from("shelves").update(patch).eq("user_id", uid).then(function(res){
+      if (res.error) return Promise.reject(res.error);
+      return refresh();
+    });
+  }
+
+  /* A chip. Used for genres and for authors, read-only on a profile and
+     pressable in the editor. */
+  function chip(text, onRemove){
+    var el = document.createElement(onRemove ? "button" : "span");
+    el.className = "chip";
+    if (onRemove) {
+      el.type = "button";
+      el.setAttribute("aria-label", "Remove " + text);
+      el.appendChild(document.createTextNode(text));
+      var x = document.createElement("span");
+      x.className = "x";
+      x.setAttribute("aria-hidden", "true");
+      x.textContent = "×";
+      el.appendChild(x);
+      el.addEventListener("click", onRemove);
+    } else {
+      el.textContent = text;
+    }
+    return el;
+  }
+
+  /* reviews written, recs made, average rating given, top genre.
+     "Keep it light" was the instruction, so nothing here is a query:
+     every number is counted from what the page already holds. */
+  function statsFor(b, id){
+    var items = (b && b.items) || [];
+    var rated = items.filter(function(i){ return i && i.stars > 0; });
+    var sum = 0;
+    rated.forEach(function(i){ sum += i.stars; });
+
+    var recs = 0;
+    recRows.forEach(function(r){ if (r.user_id === id) recs++; });
+
+    var out = [];
+    out.push(items.length + (items.length === 1 ? " review" : " reviews"));
+    out.push(recs + (recs === 1 ? " rec" : " recs"));
+    if (rated.length) {
+      /* One decimal place, and only when it says something: "4 stars"
+         reads better than "4.0 stars". */
+      var avg = sum / rated.length;
+      var shown = (Math.round(avg * 10) / 10);
+      out.push(shown + (shown === 1 ? " star average" : " stars average"));
+    }
+    if (b && b.genres && b.genres.length) out.push(b.genres[0]);
+    return out;
+  }
+
+  /* One of the two single books, drawn the way books are drawn
+     everywhere else on the site. */
+  function cardBook(label, bk){
+    var wrap = document.createElement("div");
+    wrap.className = "cardbook";
+
+    var h = document.createElement("span");
+    h.className = "cardbooklabel";
+    h.textContent = label;
+    wrap.appendChild(h);
+
+    var row = document.createElement("div");
+    row.className = "bookrow";
+    row.appendChild(coverEl(bk));
+
+    var txt = document.createElement("div");
+    txt.className = "stack";
+    txt.style.gap = "2px";
+    var t = document.createElement("strong");
+    t.textContent = bk.t;
+    txt.appendChild(t);
+    if (bk.a) {
+      var a = document.createElement("span");
+      a.className = "muted";
+      a.textContent = bk.a;
+      txt.appendChild(a);
+    }
+    row.appendChild(txt);
+    wrap.appendChild(row);
+    return wrap;
+  }
+
+  /* The card as everybody else sees it. Empty fields are not rendered
+     at all -- an empty profile should look like a quiet one, not like a
+     form somebody abandoned. */
+  function paintCard(into, b, id){
+    if (!into) return;
+    into.textContent = "";
+    if (!b) { into.hidden = true; return; }
+
+    var any = false;
+
+    if (b.bio) {
+      var p = document.createElement("p");
+      p.className = "cardbio";
+      p.textContent = b.bio;
+      into.appendChild(p);
+      any = true;
+    }
+
+    if (b.genres && b.genres.length) {
+      var g = document.createElement("div");
+      g.className = "chips";
+      g.setAttribute("aria-label", "Genres they read");
+      b.genres.forEach(function(x){ g.appendChild(chip(x)); });
+      into.appendChild(g);
+      any = true;
+    }
+
+    if (b.authors && b.authors.length) {
+      var a2 = document.createElement("div");
+      a2.className = "chips quiet";
+      a2.setAttribute("aria-label", "Favourite authors");
+      b.authors.forEach(function(x){ a2.appendChild(chip(x)); });
+      into.appendChild(a2);
+      any = true;
+    }
+
+    if (b.reading || b.starter) {
+      var books = document.createElement("div");
+      books.className = "cardbooks";
+      if (b.reading) books.appendChild(cardBook("Reading now", b.reading));
+      if (b.starter) books.appendChild(cardBook("The book that made me a reader", b.starter));
+      into.appendChild(books);
+      any = true;
+    }
+
+    into.hidden = !any;
+  }
+
+  /* The people who follow somebody, as a list rather than a number. */
+  function paintFollowers(ulId, countId, wrapId, id){
+    var ul = $(ulId), wrap = $(wrapId);
+    if (!ul || !wrap) return;
+    ul.textContent = "";
+
+    var who = followedBy[id] || [];
+    wrap.hidden = who.length === 0;
+    var count = $(countId);
+    if (count) count.textContent = who.length
+      ? who.length + (who.length === 1 ? " reader" : " readers")
+      : "";
+
+    who.forEach(function(fid){
+      var row = null;
+      rows.forEach(function(r){ if (r.id === fid) row = r; });
+      var li = document.createElement("li");
+
+      var nm = document.createElement("span");
+      nm.className = "t";
+      nm.appendChild(memberLink(row && row.b, row ? signature(row.b) : "A reader"));
+      li.appendChild(nm);
+
+      var n = row ? (row.b.items || []).length : 0;
+      var m = document.createElement("span");
+      m.className = "m";
+      m.textContent = n === 1 ? "1 review" : n + " reviews";
+      li.appendChild(m);
+
+      ul.appendChild(li);
+    });
+  }
+
+
+  /* ---------- the reader card, as a form ---------- */
+
+  var cardGenres = [], cardAuthors = [], cardWired = false, cardDirty = false;
+
+  function cardBioCount(){
+    var ta = $("cardbio"), out = $("cardbiocount");
+    if (!ta || !out) return;
+    var left = BIO_MAX - ta.value.length;
+    out.textContent = left + (left === 1 ? " character left" : " characters left");
+    out.style.color = left <= 10 ? "var(--ink)" : "";
+  }
+
+  function paintCardAuthors(){
+    var box = $("cardauthorlist"), note = $("cardauthornote");
+    if (!box) return;
+    box.textContent = "";
+    cardAuthors.forEach(function(name, i){
+      box.appendChild(chip(name, function(){
+        cardAuthors.splice(i, 1);
+        cardDirty = true;
+        paintCardAuthors();
+      }));
+    });
+    if (note) note.textContent = cardAuthors.length >= AUTHORS_MAX
+      ? "Five is the limit. Remove one to add another."
+      : "";
+    var add = $("cardauthoradd"), inp = $("cardauthorin");
+    if (add) add.disabled = cardAuthors.length >= AUTHORS_MAX;
+    if (inp) inp.disabled = cardAuthors.length >= AUTHORS_MAX;
+  }
+
+  function paintCardGenres(){
+    var box = $("cardgenres");
+    if (!box) return;
+    [].forEach.call(box.querySelectorAll("button"), function(b){
+      var on = cardGenres.indexOf(b.getAttribute("data-genre")) >= 0;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function addCardAuthor(){
+    var inp = $("cardauthorin");
+    if (!inp) return;
+    var v = inp.value.replace(/\s+/g, " ").trim();
+    var msg = $("cardmsg");
+    if (!v) return;
+    if (cardAuthors.length >= AUTHORS_MAX) return;
+    /* Case-insensitively the same author twice is a typo, not a
+       stronger opinion. */
+    var dup = cardAuthors.some(function(x){ return x.toLowerCase() === v.toLowerCase(); });
+    if (dup) { if (msg) msg.textContent = v + " is already there."; inp.value = ""; return; }
+    cardAuthors.push(v);
+    cardDirty = true;
+    inp.value = "";
+    if (msg) msg.textContent = "";
+    paintCardAuthors();
+    inp.focus();
+  }
+
+  function wireCard(){
+    if (cardWired) return;
+    var box = $("cardgenres");
+    if (!box) return;
+    cardWired = true;
+
+    GENRES.forEach(function(g){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip pickable";
+      b.setAttribute("data-genre", g);
+      b.setAttribute("aria-pressed", "false");
+      b.textContent = g;
+      b.addEventListener("click", function(){
+        var i = cardGenres.indexOf(g);
+        if (i >= 0) cardGenres.splice(i, 1); else cardGenres.push(g);
+        cardDirty = true;
+        paintCardGenres();
+      });
+      box.appendChild(b);
+    });
+
+    var ta = $("cardbio");
+    if (ta) ta.addEventListener("input", function(){ cardDirty = true; cardBioCount(); });
+
+    var add = $("cardauthoradd");
+    if (add) add.addEventListener("click", addCardAuthor);
+
+    var inp = $("cardauthorin");
+    if (inp) inp.addEventListener("keydown", function(e){
+      /* Enter adds the author rather than submitting anything. Without
+         this, Enter in a one-line field does nothing and feels broken. */
+      if (e.key === "Enter") { e.preventDefault(); addCardAuthor(); }
+    });
+
+    ["cardreadt","cardreada","cardstartt","cardstarta"].forEach(function(id){
+      var el = $(id);
+      if (el) el.addEventListener("input", function(){ cardDirty = true; });
+    });
+
+    var save = $("cardsave");
+    if (save) save.addEventListener("click", submitCard);
+  }
+
+  /* The editor is filled from the saved row, but never while somebody is
+     part way through typing into it -- a realtime update landing mid
+     sentence must not take the sentence away. */
+  function fillCard(){
+    wireCard();
+    if (cardDirty || !mine) return;
+    var b = mine.b;
+
+    var ta = $("cardbio");
+    if (ta) ta.value = b.bio || "";
+    cardBioCount();
+
+    cardGenres  = (b.genres  || []).slice();
+    cardAuthors = (b.authors || []).slice();
+    paintCardGenres();
+    paintCardAuthors();
+
+    if ($("cardreadt"))  $("cardreadt").value  = b.reading ? b.reading.t : "";
+    if ($("cardreada"))  $("cardreada").value  = b.reading ? b.reading.a : "";
+    if ($("cardstartt")) $("cardstartt").value = b.starter ? b.starter.t : "";
+    if ($("cardstarta")) $("cardstarta").value = b.starter ? b.starter.a : "";
+  }
+
+  /* A title with no cover is fine; a cover is a bonus. So the lookup
+     never blocks the save and never fails it -- if Open Library is slow
+     or has never heard of the book, it is stored without a jacket and
+     the Phase 1 fallback cover draws the title and author instead. */
+  function coverFor(title, author, had){
+    if (!title) return Promise.resolve(null);
+    /* Unchanged book: keep the jacket it already had rather than
+       asking Open Library the same question twice. */
+    if (had && had.t === title && had.a === (author || "")) return Promise.resolve(had.c);
+    return findBooksLoose(title, author).then(function(list){
+      return (list && list.length) ? String(list[0].c) : null;
+    }, function(){ return null; });
+  }
+
+  function submitCard(){
+    var msg = $("cardmsg"), save = $("cardsave");
+    if (!uid) { if (msg) msg.textContent = "You are signed out."; return; }
+
+    var bio = ($("cardbio") ? $("cardbio").value : "").replace(/\s+/g, " ").trim();
+    if (bio.length > BIO_MAX) bio = bio.slice(0, BIO_MAX);
+
+    var rt = ($("cardreadt")  ? $("cardreadt").value  : "").trim();
+    var ra = ($("cardreada")  ? $("cardreada").value  : "").trim();
+    var st = ($("cardstartt") ? $("cardstartt").value : "").trim();
+    var sa = ($("cardstarta") ? $("cardstarta").value : "").trim();
+
+    /* An author with no title is a record of nothing, and the database
+       check constraint refuses it. Saying so here is kinder than
+       letting Postgres say it. */
+    if (!rt && ra) { if (msg) msg.textContent = "Reading now needs a title, not just an author."; return; }
+    if (!st && sa) { if (msg) msg.textContent = "That book needs a title, not just an author."; return; }
+
+    if (save) save.disabled = true;
+    if (msg) msg.textContent = "Saving…";
+
+    var had = mine ? mine.b : null;
+    Promise.all([
+      coverFor(rt, ra, had && had.reading),
+      coverFor(st, sa, had && had.starter)
+    ]).then(function(covers){
+      return saveCard({
+        bio:              bio || null,
+        genres:           cardGenres.length  ? cardGenres.slice()  : null,
+        fav_authors:      cardAuthors.length ? cardAuthors.slice() : null,
+        reading_title:    rt || null,
+        reading_author:   rt ? (ra || null) : null,
+        reading_cover_id: rt ? covers[0] : null,
+        starter_title:    st || null,
+        starter_author:   st ? (sa || null) : null,
+        starter_cover_id: st ? covers[1] : null
+      });
+    }).then(function(){
+      cardDirty = false;
+      if (save) save.disabled = false;
+      if (msg) msg.textContent = "Saved. It is on your profile.";
+      fillCard();
+    }, function(err){
+      if (save) save.disabled = false;
+      if (msg) msg.textContent = failMsg(err);
+    });
+  }
+
   function whoFromHash(){
     var h = (location.hash || "").replace(/^#/, "");
     if (h.indexOf("u/") !== 0) return null;
@@ -544,9 +937,14 @@
       : "";
 
     var fol = followers[r.id] || 0;
-    $("ustats").textContent = fol
-      ? fol + (fol === 1 ? " follower" : " followers")
-      : "No followers yet";
+    /* Followers first, then the light stats row. Joined with middle
+       dots like every other byline on the site. */
+    var line = [fol ? fol + (fol === 1 ? " follower" : " followers") : "No followers yet"]
+                 .concat(statsFor(r.b, r.id));
+    $("ustats").textContent = line.join(" \u00b7 ");
+
+    paintCard($("ucard"), r.b, r.id);
+    paintFollowers("ufans", "ufanscount", "ufanswrap", r.id);
 
     /* ---------- follow, or the way back to your own shelf ---------- */
     var row = $("urow");
@@ -702,14 +1100,25 @@
     $("pav").textContent    = name.trim().charAt(0).toUpperCase() || "?";
 
     var joined = mine.b.joined ? new Date(mine.b.joined) : null;
-    $("pjoined").textContent = joined
-      ? "Member since " + joined.toLocaleDateString(undefined,
-          { year:"numeric", month:"long", day:"numeric" })
-      : "";
+    /* Your own line says the same things a visitor would read, with
+       your followers on the front, so you can see what the card looks
+       like from outside without signing out. */
+    $("pjoined").textContent = [
+      joined ? "Member since " + joined.toLocaleDateString(undefined,
+                 { year:"numeric", month:"long", day:"numeric" })
+             : ""
+    ].concat(statsFor(mine.b, uid)).filter(Boolean).join(" \u00b7 ");
 
     $("pcount").textContent = items.length === 0 ? ""
       : items.length + (items.length === 1 ? " review" : " reviews");
     $("pempty").hidden = items.length > 0;
+
+    /* Your card as everybody else sees it, then the form that changes
+       it. Seeing the result above the controls is the point: the
+       public profile is the thing being edited. */
+    paintCard($("pcard"), mine.b, uid);
+    fillCard();
+    paintFollowers("pfans", "pfanscount", "pfanswrap", uid);
 
     paintFollowing();
     paintRecsOf(uid, "precs", "preccount", "precempty", null);
@@ -1440,7 +1849,21 @@
              b: { name:   r.name || "",
                   user:   r.username || "",
                   items:  Array.isArray(r.items) ? r.items : [],
-                  joined: r.joined ? Date.parse(r.joined) : Date.now() } };
+                  joined: r.joined ? Date.parse(r.joined) : Date.now(),
+                  /* The reader card. Every one of these is optional and
+                     starts as null, which is why they are read with
+                     fallbacks rather than assumed to exist: eight
+                     members had none of them the moment the columns
+                     were added. */
+                  bio:     r.bio || "",
+                  genres:  Array.isArray(r.genres) ? r.genres : [],
+                  authors: Array.isArray(r.fav_authors) ? r.fav_authors : [],
+                  reading: r.reading_title
+                           ? { t: r.reading_title, a: r.reading_author || "", c: r.reading_cover_id || null }
+                           : null,
+                  starter: r.starter_title
+                           ? { t: r.starter_title, a: r.starter_author || "", c: r.starter_cover_id || null }
+                           : null } };
   }
 
   /* What goes under a review. The username is the signature; the name
@@ -1461,7 +1884,11 @@
        signed up, the form no longer asks, and nothing displays it. The
        column stays in the database -- dropping it would throw away what
        the early members answered -- but the page has no use for it. */
-    return SB.from("shelves").select("user_id,name,username,items,joined").then(function(res){
+    return SB.from("shelves").select(
+      "user_id,name,username,items,joined,bio,genres,fav_authors,"
+      + "reading_title,reading_author,reading_cover_id,"
+      + "starter_title,starter_author,starter_cover_id"
+    ).then(function(res){
       loading = false;
       ready = true;
       if (res.error) { revNote.textContent = failMsg(res.error); paintShelf(); return; }
@@ -1502,6 +1929,31 @@
              function's business, but it is this function's problem. */
           if (body.username != null) patch.username = body.username;
           else if (mine && mine.b.user) patch.username = mine.b.user;
+
+          /* And neither is the reader card, for the same reason and with
+             worse consequences. This function saves a REVIEW. If the
+             eight Phase 2 columns are left out of the patch, somebody
+             posting a review would silently lose their bio, their
+             genres and both of their books -- work they did on a
+             different page, destroyed by an unrelated action.
+
+             So they are carried through untouched, read back from the
+             copy refresh() already holds. This is belt and braces: it
+             is correct whether or not an upsert really does null the
+             columns it omits, and the cost of being wrong in the other
+             direction is somebody's profile. */
+          if (mine && mine.b) {
+            var card = mine.b;
+            patch.bio              = card.bio || null;
+            patch.genres           = (card.genres  && card.genres.length)  ? card.genres  : null;
+            patch.fav_authors      = (card.authors && card.authors.length) ? card.authors : null;
+            patch.reading_title    = card.reading ? card.reading.t : null;
+            patch.reading_author   = card.reading ? (card.reading.a || null) : null;
+            patch.reading_cover_id = card.reading ? (card.reading.c || null) : null;
+            patch.starter_title    = card.starter ? card.starter.t : null;
+            patch.starter_author   = card.starter ? (card.starter.a || null) : null;
+            patch.starter_cover_id = card.starter ? (card.starter.c || null) : null;
+          }
           return SB.from("shelves").upsert(patch, { onConflict:"user_id" }).then(function(res){
             if (res.error) return Promise.reject(res.error);
             return refresh();
