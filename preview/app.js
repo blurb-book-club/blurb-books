@@ -1632,6 +1632,40 @@
   function pollEl(){ return $("poll"); }
   function voteMonth(){ var el = pollEl(); return el ? (el.getAttribute("data-month") || "") : ""; }
 
+  /* When the ballot shuts.
+
+     data-closes is the last day voting is open, inclusive. It is read as
+     the end of that day in the READER's own timezone, which is the only
+     reading that matches what the sentence on screen says: somebody in
+     Malta told "voting closes on the 31st" should be able to vote at
+     eleven at night on the 31st.
+
+     This is a date on an element, not a row in a table, because nothing
+     else needs to know it and the ballot it belongs to is edited in the
+     same place. No attribute means a vote that never closes, which is
+     what every ballot did before this. */
+  function closesAt(){
+    var el = pollEl();
+    if (!el) return null;
+    var d = (el.getAttribute("data-closes") || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+    var parts = d.split("-");
+    var t = new Date(+parts[0], +parts[1] - 1, +parts[2], 23, 59, 59, 999);
+    return isFinite(t.getTime()) ? t : null;
+  }
+
+  function pollClosed(){
+    var t = closesAt();
+    return !!t && Date.now() > t.getTime();
+  }
+
+  function closedWords(){
+    var t = closesAt();
+    if (!t) return "Voting is closed.";
+    return "Voting closed on " + t.toLocaleDateString(undefined,
+             { year:"numeric", month:"long", day:"numeric" }) + ".";
+  }
+
   function loadVotes(){
     var month = voteMonth();
     if (!SB || !month) return Promise.resolve();
@@ -1661,6 +1695,13 @@
 
     var chosen = myVote();
 
+    /* Once the ballot shuts, the result is just a result: there is no
+       vote left to influence, so it is shown to everybody, members and
+       visitors alike. That was the other half of what the brief asked
+       for and the half that had nowhere to hang, because nothing ever
+       closed. */
+    var closed = pollClosed();
+
     /* Results stay shut until you have voted.
 
        The reason is that a running tally changes the vote it is
@@ -1674,7 +1715,7 @@
 
        How many have voted is NOT a result and stays visible: it says
        how busy the ballot is without saying which way it is going. */
-    var revealed = !!chosen;
+    var revealed = !!chosen || closed;
 
     [].forEach.call(el.querySelectorAll("button.opt"), function(b){
       var key = b.getAttribute("data-opt");
@@ -1705,8 +1746,10 @@
       b.setAttribute("aria-pressed", mine ? "true" : "false");
 
       /* Signed out, the buttons stay as they shipped: inert, and
-         honest about it. */
-      b.disabled = !uid || voteBusy;
+         honest about it. A shut ballot disables them for everybody --
+         including whoever already voted, who can no longer change
+         their mind, which is the point of a closing date. */
+      b.disabled = !uid || voteBusy || closed;
     });
 
     if (msg) {
@@ -1717,6 +1760,13 @@
       var tally = total ? ("  " + total + (total === 1 ? " vote" : " votes") + " so far.") : "";
 
       if (!ready)       msg.textContent = "";
+      /* A shut ballot says the same thing to everyone. Whether you voted
+         changes the wording, not what you can see. */
+      else if (closed)  msg.textContent = closedWords()
+                                        + (total
+                                           ? "  " + total + (total === 1 ? " vote" : " votes")
+                                             + " in all." + (chosen ? "  Yours was one of them." : "")
+                                           : "  Nobody voted.");
       else if (!uid)    msg.innerHTML = '<a href="#join">Join the club</a> or sign in to vote.'
                                       + (total ? '  ' + total + (total === 1 ? ' vote' : ' votes') + ' so far.' : '');
       else if (chosen)  msg.textContent = "Your vote is in. Press another to change it." + tally;
@@ -1729,6 +1779,18 @@
   function castVote(choice){
     var month = voteMonth();
     if (!SB || !uid || !month || voteBusy) return;
+    /* The buttons are disabled once the ballot shuts, but a disabled
+       button is a hint, not a lock -- it is one devtools click from
+       being pressed. Checked here too.
+
+       Worth saying plainly: this is the page refusing, not the
+       database. public.votes has no idea the ballot has a closing
+       date, so somebody writing to the API directly could still vote
+       late. For a book club picking next month's read that is an
+       acceptable place to stop; if it ever matters, the closing date
+       belongs in a table with a policy over it rather than in an
+       attribute. */
+    if (pollClosed()) return;
     var msg = $("pollmsg");
 
     /* Pressing your own choice again takes the vote back, which is the

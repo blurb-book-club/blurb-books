@@ -77,7 +77,14 @@
            it cannot take. data-opt is what gets stored: the label is copy
            and copy gets edited, and a tally keyed on copy loses its votes
            the first time somebody fixes a typo. -->
-      <ul class="poll" id="poll" data-month="2027-01">
+      <!-- data-closes is the last day voting is open, inclusive, read in
+           the reader's own timezone. A date here rather than a row in the
+           database because nothing else needs to know it: one ballot runs
+           at a time, and the month it belongs to is already an attribute
+           on this same element. Changing the ballot means editing this
+           line, which is where the shortlist is edited anyway.
+           Remove the attribute and the vote simply never closes. -->
+      <ul class="poll" id="poll" data-month="2027-01" data-closes="2026-12-31">
         <li><button class="opt" type="button" data-opt="hotel-du-lac" disabled aria-pressed="false"><span class="bar"></span><span class="lab">Hotel du Lac &mdash; Anita Brookner</span><span class="pct">&mdash;</span></button></li>
         <li><button class="opt" type="button" data-opt="the-disappearers" disabled aria-pressed="false"><span class="bar"></span><span class="lab">The Disappearers &mdash; Marlon James</span><span class="pct">&mdash;</span></button></li>
         <li><button class="opt" type="button" data-opt="all-the-sinners" disabled aria-pressed="false"><span class="bar"></span><span class="lab">All the Sinners Bleed &mdash; S.A. Cosby</span><span class="pct">&mdash;</span></button></li>
