@@ -505,3 +505,55 @@ button.chip:disabled{cursor:default;opacity:.55}
 
 /* 140 characters does not need the full review-sized box. */
 #cardbio{min-height:76px}
+
+/* ---------- shelves as covers (Phase 3) ---------- */
+
+/* Three tabs over one grid. Pills rather than underlines, because every
+   other chooser on this site is a pill and the nav is three feet above
+   this one. */
+.shelftabs{display:flex;flex-wrap:wrap;gap:6px}
+.shelftab{font:inherit;font-weight:800;font-size:.82rem;cursor:pointer;
+  padding:9px 15px;border:2.5px solid var(--rule);border-radius:999px;
+  background:var(--card);color:var(--ink);line-height:1}
+.shelftab:hover{background:var(--ink-soft)}
+.shelftab:focus-visible{outline:3px solid var(--ink-deep);outline-offset:2px}
+.shelftab[aria-selected="true"]{background:var(--hi);border-color:var(--ink);
+  color:var(--ink-deep)}
+
+/* auto-fill, not auto-fit: with one book on the shelf auto-fit would
+   stretch that single cover across the whole row, which looks like a
+   mistake rather than a shelf. */
+.covergridlist{list-style:none;margin:0;padding:0;display:grid;gap:18px 14px;
+  grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.shelfcard{display:flex;flex-direction:column;gap:5px;min-width:0}
+.shelfopen{padding:0;border:0;background:none;font:inherit;color:inherit;
+  display:block;width:100%;text-align:left}
+.shelfopen:not(.plain){cursor:pointer}
+.shelfopen:not(.plain):hover .cover{transform:rotate(-2deg)}
+.shelfopen:focus-visible{outline:3px solid var(--ink-deep);outline-offset:3px;border-radius:7px}
+.shelfcard .cover{width:100%;transition:transform .25s ease}
+.shelfcard img.cover{height:auto;aspect-ratio:2/3;object-fit:cover;padding:0}
+
+.shelft{font-weight:800;font-size:.86rem;line-height:1.25;color:var(--ink-deep);
+  overflow-wrap:break-word}
+.shelfa{font-size:.78rem;color:var(--muted);line-height:1.25;overflow-wrap:break-word}
+.shelfstars{font-size:.76rem;font-weight:800;color:var(--ink)}
+/* The reason, clamped. A caption under a cover, not a second review. */
+.shelfwhy{margin:2px 0 0;font-size:.78rem;line-height:1.4;color:var(--muted);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+
+.shelftools{display:flex;gap:8px;flex-wrap:wrap}
+.shelfoff{font:inherit;font-weight:800;font-size:.74rem;cursor:pointer;
+  background:none;border:0;padding:2px 0;color:var(--muted);
+  text-decoration:underline;text-underline-offset:3px}
+.shelfoff:hover{color:var(--ink-deep)}
+.shelfadd{align-self:flex-start;margin-top:2px}
+.shelfempty{margin:0}
+
+/* The want-to-read button once the book is on the list: filled, so the
+   two states are told apart by more than their words. */
+.btn.ghost.on{background:var(--hi);border-color:var(--ink)}
+
+/* The reason under a recommendation in a profile list. */
+.shelf li .recwhy{flex-basis:100%;font-size:.82rem;line-height:1.45;
+  color:var(--muted);margin-top:2px}

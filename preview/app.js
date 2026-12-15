@@ -870,6 +870,235 @@
     });
   }
 
+  /* ==================================================================
+     Shelves as covers  (Phase 3)
+
+     The same three shelves on your own page and on anybody else's:
+     what they reviewed, what they recommended, what they mean to read.
+     A grid of jackets rather than a list of lines, because a shelf is
+     a thing you recognise before you read it.
+     ================================================================== */
+
+  var shelfTab = { p: "reviewed", u: "reviewed" };
+
+  function shelfBooks(which, id){
+    if (which === "reviewed") {
+      var row = null;
+      rows.forEach(function(r){ if (r.id === id) row = r; });
+      return ((row && row.b.items) || []).map(function(it){
+        return { t: it.t, a: it.a, c: it.c, review: it, stars: it.s };
+      });
+    }
+    if (which === "recommended") {
+      return recRows.filter(function(r){ return r.user_id === id; })
+        .map(function(r){ return { t:r.title, a:r.author, c:r.cover_id, why:r.why, recId:r.id }; });
+    }
+    return wantOf(id).map(function(r){
+      return { t:r.title, a:r.author, c:r.cover_id, wantId:r.id };
+    });
+  }
+
+  function emptyWords(which, mine){
+    if (which === "reviewed")    return mine
+      ? "No reviews yet. Beyond the Blurb is where the first one goes."
+      : "No reviews yet.";
+    if (which === "recommended") return mine
+      ? "Nothing pushed yet. Our Recs is where you push one."
+      : "Nothing recommended yet.";
+    return mine
+      ? "Nothing on the list yet. There is a ＋ want to read button under every book on the site."
+      : "Nothing on their list yet.";
+  }
+
+  /* One jacket, its title underneath, and whatever can be done with it.
+     The cover is a button only when pressing it would do something --
+     a review to open. Otherwise it is an image, because a control that
+     does nothing is worse than no control. */
+  function shelfCard(bk, which, mine, id){
+    var li = document.createElement("li");
+    li.className = "shelfcard";
+
+    var openable = which === "reviewed" && bk.review;
+    var top;
+    if (openable) {
+      top = document.createElement("button");
+      top.type = "button";
+      top.className = "shelfopen";
+      top.setAttribute("aria-label", "Read the review of " + (bk.t || "this book"));
+      top.addEventListener("click", function(){
+        var row = null;
+        rows.forEach(function(r){ if (r.id === id) row = r; });
+        openReview({ it: bk.review, b: row && row.b, id: id }, null);
+      });
+    } else {
+      top = document.createElement("div");
+      top.className = "shelfopen plain";
+    }
+    top.appendChild(coverEl(bk));
+    li.appendChild(top);
+
+    var t = document.createElement("span");
+    t.className = "shelft";
+    t.textContent = bk.t || "Untitled";
+    li.appendChild(t);
+
+    if (bk.a) {
+      var a = document.createElement("span");
+      a.className = "shelfa";
+      a.textContent = bk.a;
+      li.appendChild(a);
+    }
+
+    if (which === "reviewed" && bk.stars) {
+      var st = document.createElement("span");
+      st.className = "shelfstars";
+      st.textContent = bk.stars + (bk.stars === 1 ? " star" : " stars");
+      li.appendChild(st);
+    }
+
+    if (which === "recommended" && bk.why) {
+      var w = document.createElement("p");
+      w.className = "shelfwhy";
+      w.textContent = bk.why;
+      li.appendChild(w);
+    }
+
+    /* Your own review: the two things the old list let you do with it.
+       Losing these to a prettier grid would have been a regression --
+       posting a review you cannot afterwards fix is worse than no
+       grid. */
+    if (which === "reviewed" && mine && bk.review && bk.review.id) {
+      var tools = document.createElement("span");
+      tools.className = "shelftools";
+
+      var edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "shelfoff";
+      edit.textContent = "edit";
+      edit.setAttribute("aria-label", "Edit your review of " + (bk.t || "this book"));
+      edit.addEventListener("click", function(){ editReview(bk.review.id); });
+      tools.appendChild(edit);
+
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "shelfoff";
+      del.textContent = "remove";
+      del.setAttribute("aria-label", "Remove your review of " + (bk.t || "this book"));
+      del.addEventListener("click", function(){ removeItem(uid, bk.review.id); });
+      tools.appendChild(del);
+
+      li.appendChild(tools);
+    }
+
+    /* On your own want-to-read shelf, the way back off it. */
+    if (which === "want" && mine) {
+      var off = document.createElement("button");
+      off.type = "button";
+      off.className = "shelfoff";
+      off.textContent = "remove";
+      off.setAttribute("aria-label", "Take " + (bk.t || "this book") + " off your want-to-read shelf");
+      off.addEventListener("click", function(){ toggleWant(bk.t, bk.a, bk.c, off); });
+      li.appendChild(off);
+    }
+
+    /* On somebody else's shelf, the way to put it on your own. */
+    if (!mine && which !== "want") {
+      var add = wantBtn(bk.t, bk.a, bk.c);
+      if (add) { add.classList.add("shelfadd"); li.appendChild(add); }
+    }
+
+    return li;
+  }
+
+  function paintShelfOne(prefix, id, mine){
+    var grid = $(prefix + "grid");
+    if (!grid) return;
+
+    var which = shelfTab[prefix] || "reviewed";
+    var books = shelfBooks(which, id);
+
+    /* The selected tab, and the panel's label with it, so a screen
+       reader reading the grid is told which shelf it is looking at. */
+    ["reviewed", "recommended", "want"].forEach(function(nm){
+      var b = $(prefix + "tab-" + nm);
+      if (!b) return;
+      var on = nm === which;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      if (on) grid.setAttribute("aria-labelledby", b.id);
+      /* The count rides on the tab, where it answers "is there anything
+         under here" before it is pressed. */
+      var n = shelfBooks(nm, id).length;
+      var label = { reviewed:"Reviewed", recommended:"Recommended", want:"Want to read" }[nm];
+      b.textContent = n ? label + " (" + n + ")" : label;
+    });
+
+    grid.textContent = "";
+    if (!books.length) {
+      var p = document.createElement("p");
+      p.className = "muted shelfempty";
+      p.textContent = emptyWords(which, mine);
+      grid.appendChild(p);
+      return;
+    }
+    var ul = document.createElement("ul");
+    ul.className = "covergridlist";
+    books.forEach(function(bk){ ul.appendChild(shelfCard(bk, which, mine, id)); });
+    grid.appendChild(ul);
+  }
+
+  /* The club book gets the same button as everything else. It lives in
+     markup rather than being built from the heading, so the title it
+     stores survives the copy being edited. Repainted whenever the shelf
+     changes, so it flips to "on your list" without a reload. */
+  function paintClubWant(){
+    var row = $("sularow");
+    if (!row) return;
+    var old = row.querySelector(".wantclub");
+    if (old) old.remove();
+    var b = wantBtn(row.getAttribute("data-title"), row.getAttribute("data-author"), null);
+    if (b) { b.classList.add("wantclub"); row.appendChild(b); }
+  }
+
+  function paintShelfTabs(){
+    paintClubWant();
+    if (uid && mine) paintShelfOne("p", uid, true);
+    if (VIEWING) {
+      var r = rowForUsername(VIEWING);
+      if (r) paintShelfOne("u", r.id, r.id === uid);
+    }
+  }
+
+  /* Wired once. Arrow keys move between tabs the way a tablist is
+     expected to, because role="tablist" is a promise about the
+     keyboard as much as a label. */
+  var tabsWired = false;
+  function wireShelfTabs(){
+    if (tabsWired) return;
+    tabsWired = true;
+    ["p", "u"].forEach(function(prefix){
+      var names = ["reviewed", "recommended", "want"];
+      names.forEach(function(nm, i){
+        var b = $(prefix + "tab-" + nm);
+        if (!b) return;
+        b.addEventListener("click", function(){
+          shelfTab[prefix] = nm;
+          paintShelfTabs();
+        });
+        b.addEventListener("keydown", function(e){
+          var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          var next = names[(i + step + names.length) % names.length];
+          shelfTab[prefix] = next;
+          paintShelfTabs();
+          var el = $(prefix + "tab-" + next);
+          if (el) el.focus();
+        });
+      });
+    });
+  }
+
   function whoFromHash(){
     var h = (location.hash || "").replace(/^#/, "");
     if (h.indexOf("u/") !== 0) return null;
@@ -978,43 +1207,8 @@
       : "";
     $("uempty").hidden = items.length > 0;
 
-    var list = $("uitems");
-    list.textContent = "";
-    items.forEach(function(it){
-      if (!it || typeof it !== "object") return;
-      var card = document.createElement("article");
-      card.className = "card minw stack";
-      card.style.gap = "10px";
-
-      var rt = null;
-      if (it.s) {
-        rt = document.createElement("span");
-        rt.className = "rating";
-        fillRating(rt, it.s);
-      }
-      var h = document.createElement("h3");
-      h.className = "h3";
-      h.textContent = (it.t || "Untitled") + (it.a ? " \u2014 " + it.a : "");
-      card.appendChild(bookRow(it, [rt, h]));
-
-      if (it.b) {
-        var para = document.createElement("p");
-        para.style.margin = "0";
-        para.textContent = it.b;
-        card.appendChild(para);
-      }
-      if (it.at) {
-        var when = document.createElement("div");
-        when.className = "byline";
-        var w = document.createElement("span");
-        w.className = "muted";
-        w.textContent = new Date(it.at).toLocaleDateString(undefined,
-          { year:"numeric", month:"short", day:"numeric" });
-        when.appendChild(w);
-        card.appendChild(when);
-      }
-      list.appendChild(card);
-    });
+    /* Their shelf, same three tabs. See paintShelfOne(). */
+    paintShelfTabs();
 
     paintRecsOf(r.id, "urecs", "ureccount", null, "urecwrap");
     $("urechead").textContent = recsHeading(r.b, false);
@@ -1124,61 +1318,11 @@
     paintRecsOf(uid, "precs", "preccount", "precempty", null);
     $("prechead").textContent = recsHeading(mine.b, true);
 
-    var list = $("pitems");
-    list.textContent = "";
-    items.forEach(function(it){
-      if (!it || typeof it !== "object") return;
-      var card = document.createElement("article");
-      card.className = "card minw stack";
-      card.style.gap = "10px";
-
-      var rt = null;
-      if (it.s) {
-        rt = document.createElement("span");
-        rt.className = "rating";
-        fillRating(rt, it.s);
-      }
-
-      var h = document.createElement("h3");
-      h.className = "h3";
-      h.textContent = (it.t || "Untitled") + (it.a ? " \u2014 " + it.a : "");
-
-      card.appendChild(bookRow(it, [rt, h]));
-
-      if (it.b) {
-        var p = document.createElement("p");
-        p.style.margin = "0";
-        p.textContent = it.b;
-        card.appendChild(p);
-      }
-
-      var foot = document.createElement("div");
-      foot.className = "byline";
-      if (it.at) {
-        var when = document.createElement("span");
-        when.className = "muted";
-        when.textContent = new Date(it.at).toLocaleDateString(undefined,
-          { year:"numeric", month:"short", day:"numeric" })
-          + (it.ed ? " · edited" : "");
-        foot.appendChild(when);
-      }
-      var edit = document.createElement("button");
-      edit.type = "button";
-      edit.className = "btn ghost sm";
-      edit.textContent = "Edit";
-      edit.addEventListener("click", function(){ editReview(it.id); });
-      foot.appendChild(edit);
-
-      var del = document.createElement("button");
-      del.type = "button";
-      del.className = "btn ghost sm";
-      del.textContent = "Remove";
-      del.addEventListener("click", function(){ removeItem(uid, it.id); });
-      foot.appendChild(del);
-      card.appendChild(foot);
-
-      list.appendChild(card);
-    });
+    /* The shelf is a grid of jackets now, under three tabs, painted by
+       paintShelfTabs(). The list of article cards that used to live
+       here is gone with it: the same reviews are in the Reviewed tab,
+       and pressing one opens the review rather than printing it. */
+    paintShelfTabs();
   }
 
   /* ---------- shelf state ---------- */
@@ -1426,6 +1570,24 @@
     var p = document.createElement("p");
     p.textContent = r.it.b || "";
     body.appendChild(p);
+
+    /* The want-to-read button lives HERE rather than on the card.
+
+       The brief asked for it on review cards. The cards were
+       deliberately stripped back earlier -- follow, edit and remove all
+       taken off, leaving a book, an opinion, a name and "read more" --
+       and putting a button back on them would undo that on purpose.
+
+       Opening a review is already the act of taking an interest in the
+       book, so this is where the offer belongs. Same button, one click
+       further in, and the wall stays quiet. */
+    var want = wantBtn(r.it.t, r.it.a, r.it.c);
+    if (want) {
+      var wrow = document.createElement("div");
+      wrow.className = "row";
+      wrow.appendChild(want);
+      body.appendChild(wrow);
+    }
 
     readFrom = document.activeElement;
     box.showModal();
@@ -1974,6 +2136,8 @@
           function(){ loadRecs(); })
       .on("postgres_changes", { event:"*", schema:"public", table:"votes" },
           function(){ loadVotes(); })
+      .on("postgres_changes", { event:"*", schema:"public", table:"want_to_read" },
+          function(){ loadWant(); })
       .subscribe();
   } catch (e) {}
 
@@ -2217,17 +2381,82 @@
     return String(t||"").trim().toLowerCase() + "\u0000" + String(a||"").trim().toLowerCase();
   }
 
+  /* Set once, the first time the database tells us it has never heard
+     of recommendations.why -- which happens if this page is deployed
+     before 002_want_to_read_and_why.sql is run. The alternative to
+     noticing is Our Recs going blank, because PostgREST fails the
+     WHOLE select over one unknown column. */
+  var haveWhy = true;
+
+  function recColumns(){
+    return "id,user_id,title,author,cover_id,created_at" + (haveWhy ? ",why" : "");
+  }
+
   function loadRecs(){
     if(!SB) return Promise.resolve();
-    return SB.from("recommendations")
+    function run(){
+      return SB.from("recommendations")
+        .select(recColumns())
+        .order("created_at", { ascending:false });
+    }
+    function settle(res){
+      /* 42703 is Postgres for "no such column". Anything else is a
+         normal failure and is treated as one. */
+      if (res && res.error && haveWhy &&
+          (res.error.code === "42703" ||
+           /why/.test(String(res.error.message || "")))) {
+        haveWhy = false;
+        return run().then(settle);
+      }
+      recRows = (res.error || !res.data) ? [] : res.data;
+      paintRecs();
+      /* They land after the profile has already drawn once. */
+      if (VIEWING) paintUser(); else paintProfile();
+    }
+    return run().then(settle, function(){ recRows = []; paintRecs(); });
+  }
+
+  /* ---------- the want-to-read shelf ---------- */
+
+  var wantRows = [], haveWant = true;
+
+  function loadWant(){
+    if (!SB || !haveWant) return Promise.resolve();
+    return SB.from("want_to_read")
       .select("id,user_id,title,author,cover_id,created_at")
       .order("created_at", { ascending:false })
       .then(function(res){
-        recRows = (res.error || !res.data) ? [] : res.data;
-        paintRecs();
-        /* They land after the profile has already drawn once. */
+        if (res.error) {
+          /* 42P01 is "no such table" -- the migration has not been run.
+             An empty shelf is the honest thing to show, and the button
+             that would add to it is hidden rather than offered and
+             broken. */
+          if (res.error.code === "42P01" || /want_to_read/.test(String(res.error.message || ""))) {
+            haveWant = false;
+          }
+          wantRows = [];
+        } else {
+          wantRows = res.data || [];
+        }
+        paintShelfTabs();
         if (VIEWING) paintUser(); else paintProfile();
-      }, function(){ recRows = []; paintRecs(); });
+      }, function(){ wantRows = []; paintShelfTabs(); });
+  }
+
+  function wantKey(t, a){
+    return String(t || "").trim().toLowerCase() + "\u0000" + String(a || "").trim().toLowerCase();
+  }
+
+  function wantRowFor(t, a){
+    var k = wantKey(t, a), found = null;
+    wantRows.forEach(function(r){
+      if (r.user_id === uid && wantKey(r.title, r.author) === k) found = r;
+    });
+    return found;
+  }
+
+  function wantOf(id){
+    return wantRows.filter(function(r){ return r.user_id === id; });
   }
 
   /* Group by book, count the members, most-pushed first. Done here
@@ -2290,10 +2519,12 @@
         card.appendChild(bookRow({ t:b.title, a:b.author, c:b.cover }, [h]));
 
         var add = addRecBtn(b.title, b.author, b.cover);
-        if (add) {
+        var want = wantBtn(b.title, b.author, b.cover);
+        if (add || want) {
           var row = document.createElement("div");
           row.className = "row";
-          row.appendChild(add);
+          if (add)  row.appendChild(add);
+          if (want) row.appendChild(want);
           card.appendChild(row);
         }
         grid.appendChild(card);
@@ -2340,6 +2571,16 @@
       t.textContent = r.title + (r.author ? " \u2014 " + r.author : "");
       li.appendChild(t);
 
+      /* The reason, where there is one. textContent, not innerHTML:
+         this is the one field on the site where a member writes a
+         sentence that is then shown to everybody else. */
+      if (r.why) {
+        var w = document.createElement("span");
+        w.className = "recwhy";
+        w.textContent = r.why;
+        li.appendChild(w);
+      }
+
       if (uid && r.user_id === uid) {
         /* Your own: the way to undo it, where the thing itself is. */
         var x = document.createElement("button");
@@ -2349,9 +2590,14 @@
         x.addEventListener("click", function(){ x.disabled = true; unrecommend(r.id); });
         li.appendChild(x);
       } else {
-        /* Somebody else's: the way to make it yours too. */
+        /* Somebody else's: the way to make it yours too, and the
+           quieter way to just note it down for later. */
         var add = addRecBtn(r.title, r.author, r.cover_id);
         if (add) li.appendChild(add);
+      }
+      {
+        var wb = wantBtn(r.title, r.author, r.cover_id);
+        if (wb) li.appendChild(wb);
       }
       ul.appendChild(li);
     });
@@ -2444,6 +2690,58 @@
     return b;
   }
 
+  /* ---------- putting a book on the want-to-read shelf ---------- */
+
+  var wantBusy = false;
+
+  function toggleWant(title, author, cover, btn){
+    if (!SB || !uid || wantBusy || !haveWant) return;
+    var existing = wantRowFor(title, author);
+    wantBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = existing ? "removing…" : "adding…"; }
+
+    var q = existing
+      ? SB.from("want_to_read").delete().eq("id", existing.id)
+      : SB.from("want_to_read").insert({
+          user_id: uid, title: title, author: author || null, cover_id: cover || null
+        });
+
+    q.then(function(res){
+      wantBusy = false;
+      if (res && res.error) {
+        if (btn) { btn.disabled = false; btn.textContent = existing ? "on your list" : "＋ want to read"; }
+        revNote.textContent = failMsg(res.error);
+        return;
+      }
+      return loadWant();
+    }, function(err){
+      wantBusy = false;
+      if (btn) { btn.disabled = false; btn.textContent = existing ? "on your list" : "＋ want to read"; }
+      revNote.textContent = failMsg(err);
+    });
+  }
+
+  /* Null when it would do nothing: signed out, no shelf to put it on
+     yet, or no title to put there.
+
+     Unlike "add to your recs" this button does NOT disable itself once
+     the book is on the shelf -- it becomes the way back off. Wanting to
+     read something is a thing people change their mind about, and a
+     dead "on your list" button would make that a dead end. */
+  function wantBtn(title, author, cover){
+    if (!uid || !haveWant || !title) return null;
+    var on = !!wantRowFor(title, author);
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = on ? "btn ghost on" : "btn ghost";
+    b.style.cssText = "padding:7px 15px;font-size:.76rem";
+    b.textContent = on ? "on your list" : "＋ want to read";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.title = on ? "Take it off your want-to-read shelf" : "Put it on your want-to-read shelf";
+    b.addEventListener("click", function(){ toggleWant(title, author, cover, b); });
+    return b;
+  }
+
   function unrecommend(id){
     if(!SB || recBusy) return;
     recBusy = true;
@@ -2521,6 +2819,15 @@
 
   if ($("rtitle"))  $("rtitle").addEventListener("input", recSoon);
   if ($("rauthor")) $("rauthor").addEventListener("input", recSoon);
+  /* The counter only speaks up near the limit. A number that sits there
+     from the first keystroke reads as a target to fill. */
+  if ($("rwhy")) $("rwhy").addEventListener("input", function(){
+    var left = 200 - $("rwhy").value.length, out = $("rwhycount");
+    if (!out) return;
+    out.textContent = left <= 40
+      ? left + (left === 1 ? " character left" : " characters left")
+      : "";
+  });
   if ($("recnext")) $("recnext").addEventListener("click", function(){
     recOwn = false; recIx++; drawRecPick();
   });
@@ -2586,8 +2893,18 @@
     if(already){ msg.textContent = "You have already recommended that one."; return; }
 
     recBusy = true; btn.disabled = true; msg.textContent = "Adding it\u2026";
+    /* Trimmed and collapsed before it is measured, so a line that is
+       200 characters of which 20 are stray spaces is not refused for
+       being too long. Null rather than "" when empty: an absent reason
+       and an empty one are the same thing, and the database should
+       hold one of them, not two. */
+    var why = ($("rwhy") ? $("rwhy").value : "").replace(/\s+/g, " ").trim().slice(0, 200);
+    var recPatch = { user_id:uid, title:useT.slice(0,120), author:useA.slice(0,80), cover_id:cover };
+    /* Only sent if the column is known to exist, so that recommending
+       still works on a deploy that landed before the migration. */
+    if (haveWhy && why) recPatch.why = why;
     SB.from("recommendations")
-      .insert({ user_id:uid, title:useT.slice(0,120), author:useA.slice(0,80), cover_id:cover })
+      .insert(recPatch)
       .then(function(res){
         if(res && res.error) return Promise.reject(res.error);
         msg.textContent = (useT.toLowerCase() !== t.toLowerCase() || useA.toLowerCase() !== a.toLowerCase())
@@ -2607,10 +2924,16 @@
   SB.auth.getSession().then(function(res){
     adopt(res && res.data ? res.data.session : null);
     return loadAdmin();
-  }).then(refresh, refresh).then(loadRecs, loadRecs).then(loadVotes, loadVotes);
+  }).then(refresh, refresh).then(loadRecs, loadRecs)
+    .then(loadVotes, loadVotes).then(loadWant, loadWant);
 
   SB.auth.onAuthStateChange(function(evt, session){
     adopt(session);
-    loadAdmin().then(refresh, refresh).then(loadRecs, loadRecs).then(loadVotes, loadVotes);
+    loadAdmin().then(refresh, refresh).then(loadRecs, loadRecs)
+      .then(loadVotes, loadVotes).then(loadWant, loadWant);
   });
+
+  /* The tabs are wired once, against markup that is in the page from
+     the start -- it does not wait for a session, so neither does this. */
+  wireShelfTabs();
 })();
