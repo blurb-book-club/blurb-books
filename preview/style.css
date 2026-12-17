@@ -89,7 +89,15 @@ a{color:var(--ink)}
    square, and each carries the same hard offset shadow — a taped-down sticker. */
 .card{background:var(--card);border:2.6px solid var(--rule);border-radius:14px;
       padding:32px;box-shadow:5px 6px 0 var(--shadow);
-      --rot:-0.7deg;transform:rotate(var(--rot));transition:transform .4s ease}
+      --rot:-0.7deg}
+/* The tilt, and the straightening on hover, live on the HOME PAGE ONLY.
+   One page of cards that sit askew reads as a hand; seven pages of them
+   reads as a wobble, and on a shelf of forty covers it is a page that
+   will not keep still. The variables and the nth-child rotations below
+   stay defined either way -- they simply have nothing to apply to
+   outside #p-home. The offset shadow, which is the other half of the
+   taped-down look, is kept everywhere. */
+#p-home .card{transform:rotate(var(--rot));transition:transform .4s ease}
 .card:nth-child(8n+2){--rot:0.9deg}
 .card:nth-child(8n+3){--rot:-1.3deg}
 .card:nth-child(8n+4){--rot:0.5deg}
@@ -535,7 +543,7 @@ button.chip:disabled{cursor:default;opacity:.55}
 .shelfopen{padding:0;border:0;background:none;font:inherit;color:inherit;
   display:block;width:100%;text-align:left}
 .shelfopen:not(.plain){cursor:pointer}
-.shelfopen:not(.plain):hover .cover{transform:rotate(-2deg)}
+/* no hover tilt on shelf covers either, for the same reason */
 .shelfopen:focus-visible{outline:3px solid var(--ink-deep);outline-offset:3px;border-radius:7px}
 .shelfcard .cover{width:100%;transition:transform .25s ease}
 .shelfcard img.cover{height:auto;aspect-ratio:2/3;object-fit:cover;padding:0}
