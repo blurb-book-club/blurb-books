@@ -3032,11 +3032,11 @@
         li.appendChild(x);
       } else {
         /* Somebody else's: the way to make it yours too, and the
-           quieter way to just note it down for later. */
+           quieter way to just note it down for later. wantBtn returns
+           null for a book you have already read, so this is only ever
+           offered for one that is genuinely new to you. */
         var add = addRecBtn(r.title, r.author, r.cover_id);
         if (add) li.appendChild(add);
-      }
-      {
         var wb = wantBtn(r.title, r.author, r.cover_id);
         if (wb) li.appendChild(wb);
       }
@@ -3163,14 +3163,30 @@
   }
 
   /* Null when it would do nothing: signed out, no shelf to put it on
-     yet, or no title to put there.
+     yet, no title to put there -- or a book you have already read.
+
+     That last one is the point of this rule. "Want to read" is a plan,
+     and you cannot plan to read something you have already reviewed or
+     recommended: recommending a book says you have read it, and
+     reviewing one says so louder. Offering the button there is
+     offering to add your own recommendation to your own to-do list.
+
+     One test rather than four, because the same thing was wrong in
+     four places: your own rec on Our Recs, your own rec on a profile,
+     your own review in the dialog, and the club book once you have
+     written about it.
 
      Unlike "add to your recs" this button does NOT disable itself once
-     the book is on the shelf -- it becomes the way back off. Wanting to
-     read something is a thing people change their mind about, and a
-     dead "on your list" button would make that a dead end. */
+     the book is on the want-to-read shelf -- it becomes the way back
+     off. Wanting to read something is a thing people change their mind
+     about, and a dead "on your list" button would make that a dead
+     end. */
   function wantBtn(title, author, cover, quiet){
     if (!uid || !haveWant || !title) return null;
+    /* Already yours, reviewed or recommended. booksOf() is the same
+       map the taste match uses, so the two agree on what counts as
+       "a book you have put your name to". */
+    if (booksOf(uid)[sameBook(title, author)]) return null;
     var on = !!wantRowFor(title, author);
     var b = document.createElement("button");
     b.type = "button";
