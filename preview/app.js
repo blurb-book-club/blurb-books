@@ -171,19 +171,34 @@
   var followers  = {};     /* uid -> how many people follow them */
   var followedBy = {};     /* uid -> [ids of the people who follow them] */
 
+  /* Built into fresh locals and swapped in at the end, never mutated in
+     place.
+
+     The previous version emptied the three maps at the top and filled
+     them in the callback, which doubled everybody the moment two calls
+     overlapped: both cleared before either filled, then both appended.
+     That is not a rare race -- refresh() calls this, and so does the
+     realtime handler on the follows table, so any follow by anybody
+     could trigger it.
+
+     The counter guards the other half: a slow response that lands after
+     a newer one is dropped rather than allowed to overwrite it. */
+  var followSeq = 0;
   function loadFollows(){
-    following = {}; followers = {}; followedBy = {};
+    var mine = ++followSeq;
     return SB.from("follows").select("follower_id,followee_id").then(function(res){
-      if (res.error) return;
+      if (res.error || mine !== followSeq) return;
+      var fing = {}, fers = {}, fby = {};
       (res.data || []).forEach(function(r){
-        followers[r.followee_id] = (followers[r.followee_id] || 0) + 1;
+        fers[r.followee_id] = (fers[r.followee_id] || 0) + 1;
         /* The same rows, kept the other way round. "Who they follow"
            was already a filter over what is on the page; a Followers
            list is the identical table read in the other direction, so
            it costs no extra query. */
-        (followedBy[r.followee_id] = followedBy[r.followee_id] || []).push(r.follower_id);
-        if (uid && r.follower_id === uid) following[r.followee_id] = true;
+        (fby[r.followee_id] = fby[r.followee_id] || []).push(r.follower_id);
+        if (uid && r.follower_id === uid) fing[r.followee_id] = true;
       });
+      following = fing; followers = fers; followedBy = fby;
     }, function(){});
   }
 
@@ -194,7 +209,18 @@
        the whole page feel broken. If it fails, the reload puts it back. */
     if (on) following[who] = true; else delete following[who];
     followers[who] = Math.max(0, (followers[who] || 0) + (on ? 1 : -1));
+    /* The list is kept in step with the count. They are read by
+       different things -- the stats line counts followers[], the
+       Followers list reads followedBy[] -- so updating one and not the
+       other makes a profile disagree with itself until the next load.
+       Guarded against adding yourself twice, because an optimistic
+       update can run before the one it is predicting has landed. */
+    var fans = followedBy[who] = (followedBy[who] || []).slice();
+    var at = fans.indexOf(uid);
+    if (on) { if (at < 0) fans.push(uid); }
+    else if (at >= 0) fans.splice(at, 1);
     render(); paintProfile();
+    if (VIEWING) paintUser();
 
     var q = on
       ? SB.from("follows").insert({ follower_id: uid, followee_id: who })
