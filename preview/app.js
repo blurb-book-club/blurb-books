@@ -1415,7 +1415,7 @@
     if (!list.length) return;
     list.forEach(function(b){
       var el = document.createElement("span");
-      el.className = "badge";
+      el.className = "clubbadge";
       el.textContent = b.t;
       el.title = b.d;
       box.appendChild(el);

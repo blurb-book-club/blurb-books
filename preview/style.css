@@ -589,8 +589,12 @@ button.chip:disabled{cursor:default;opacity:.55}
 /* Small and on-brand, as asked. A badge is a fact, not a trophy: no
    gold, no shine, and no medal shapes. It sits above the reader card
    like a line of stickers on the spine. */
-.badges{display:flex;flex-wrap:wrap;gap:7px}
-.badge{display:inline-flex;align-items:center;
+/* .clubbadge, not .badge. The hero's logo wrapper has been
+   <div class="badge"> since the site was built, so a bare .badge rule
+   painted the logo yellow, gave it a blue ring and rounded its corners.
+   Named for what it is instead. */
+.clubbadges{display:flex;flex-wrap:wrap;gap:7px}
+.clubbadge{display:inline-flex;align-items:center;
   font-family:var(--body);font-weight:800;font-size:.74rem;line-height:1;
   letter-spacing:.02em;padding:7px 12px;border-radius:999px;
   border:2.5px solid var(--ink);background:var(--hi);color:var(--ink-deep)}
