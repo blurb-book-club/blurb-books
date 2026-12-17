@@ -7,7 +7,7 @@
      The FAQ has been taken off the site, so #faq no longer points at
      anything. It stays in ALIAS rather than 404-ing, because the
      address was linked to while it existed. */
-  var PAGES=["home","blurb","reviews","recs","join","me","user"];
+  var PAGES=["home","blurb","reviews","recs","join","me","user","welcome"];
   /* signin is the join page with the other form showing: this gets you to
      the page, and the auth code flips the form on the same hashchange. */
   var ALIAS={reads:"recs", faq:"home", signin:"join"};
@@ -1062,6 +1062,7 @@
 
   function paintShelfTabs(){
     paintClubWant();
+    paintClubRead();
     if (uid && mine) paintShelfOne("p", uid, true);
     if (VIEWING) {
       var r = rowForUsername(VIEWING);
@@ -1097,6 +1098,362 @@
         });
       });
     });
+  }
+
+  /* ==================================================================
+     The welcome step  (Phase 4)
+
+     One screen, shown once, after an account is made. Everything on it
+     is optional and it writes to the same five Phase 2 columns the
+     shelf editor writes to -- there is no onboarding-only data, so
+     there is nothing here that has to be reconciled later.
+
+     NOTE ON ONE FIELD. The brief asked for "a book you loved recently".
+     Phase 2 has no such column: it has "reading now" and "the book that
+     made me a reader", and neither is the same question. Rather than
+     add a third column for one screen, this asks what you are reading
+     now, which IS a Phase 2 field and is the same kind of question.
+     Say so if you would rather have the exact wording and I will add
+     the column.
+     ================================================================== */
+
+  var wGenres = [], wAuthors = [], welcomeWired = false;
+
+  function paintWelcomeAuthors(){
+    var box = $("wauthorlist"), note = $("wauthornote");
+    if (!box) return;
+    box.textContent = "";
+    wAuthors.forEach(function(name, i){
+      box.appendChild(chip(name, function(){
+        wAuthors.splice(i, 1);
+        paintWelcomeAuthors();
+      }));
+    });
+    if (note) note.textContent = wAuthors.length >= AUTHORS_MAX
+      ? "Five is the limit. Remove one to add another." : "";
+    var add = $("wauthoradd"), inp = $("wauthorin");
+    if (add) add.disabled = wAuthors.length >= AUTHORS_MAX;
+    if (inp) inp.disabled = wAuthors.length >= AUTHORS_MAX;
+  }
+
+  function addWelcomeAuthor(){
+    var inp = $("wauthorin");
+    if (!inp) return;
+    var v = inp.value.replace(/\s+/g, " ").trim();
+    if (!v || wAuthors.length >= AUTHORS_MAX) return;
+    if (wAuthors.some(function(x){ return x.toLowerCase() === v.toLowerCase(); })) {
+      inp.value = ""; return;
+    }
+    wAuthors.push(v);
+    inp.value = "";
+    paintWelcomeAuthors();
+    inp.focus();
+  }
+
+  function wireWelcome(){
+    if (welcomeWired) return;
+    var box = $("wgenres");
+    if (!box) return;
+    welcomeWired = true;
+
+    GENRES.forEach(function(g){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip pickable";
+      b.setAttribute("data-genre", g);
+      b.setAttribute("aria-pressed", "false");
+      b.textContent = g;
+      b.addEventListener("click", function(){
+        var i = wGenres.indexOf(g);
+        if (i >= 0) wGenres.splice(i, 1); else wGenres.push(g);
+        b.setAttribute("aria-pressed", i >= 0 ? "false" : "true");
+      });
+      box.appendChild(b);
+    });
+
+    var add = $("wauthoradd");
+    if (add) add.addEventListener("click", addWelcomeAuthor);
+    var inp = $("wauthorin");
+    if (inp) inp.addEventListener("keydown", function(e){
+      if (e.key === "Enter") { e.preventDefault(); addWelcomeAuthor(); }
+    });
+    var save = $("wsave");
+    if (save) save.addEventListener("click", submitWelcome);
+  }
+
+  /* Whether to show the line about recommendations. Read from the
+     preference just written at sign-up rather than from the checkbox,
+     which by now belongs to a form that has been reset. */
+  function showWelcome(optedIn){
+    wireWelcome();
+    var note = $("wrecsnote");
+    if (note) note.hidden = !optedIn;
+    wGenres = []; wAuthors = [];
+    paintWelcomeAuthors();
+    ["wreadt","wreada","wauthorin"].forEach(function(id){ if ($(id)) $(id).value = ""; });
+    if ($("wmsg")) $("wmsg").textContent = "";
+    location.hash = "#welcome";
+  }
+
+  function submitWelcome(){
+    var msg = $("wmsg"), save = $("wsave");
+    if (!uid) { location.hash = "#blurb"; return; }
+
+    var rt = ($("wreadt") ? $("wreadt").value : "").trim();
+    var ra = ($("wreada") ? $("wreada").value : "").trim();
+    if (!rt && ra) { if (msg) msg.textContent = "That needs a title, not just an author."; return; }
+
+    /* Nothing filled in is the same as skipping, and is allowed to be:
+       the step is optional and pressing the button without answering
+       should not feel like a failed form. */
+    if (!wGenres.length && !wAuthors.length && !rt) { location.hash = "#blurb"; return; }
+
+    if (save) save.disabled = true;
+    if (msg) msg.textContent = "Saving…";
+
+    coverFor(rt, ra, null).then(function(cover){
+      return saveCard({
+        genres:           wGenres.length  ? wGenres.slice()  : null,
+        fav_authors:      wAuthors.length ? wAuthors.slice() : null,
+        reading_title:    rt || null,
+        reading_author:   rt ? (ra || null) : null,
+        reading_cover_id: rt ? cover : null
+      });
+    }).then(function(){
+      if (save) save.disabled = false;
+      location.hash = "#blurb";
+    }, function(err){
+      if (save) save.disabled = false;
+      /* A failure here costs nothing anybody needs: the account exists,
+         the answers were optional, and the shelf editor asks the same
+         questions. So it says so and lets them past rather than
+         trapping them on a screen they did not ask for. */
+      if (msg) msg.textContent = failMsg(err) + " You can add these on your shelf instead.";
+    });
+  }
+
+  /* ==================================================================
+     Taste match  (Phase 5)
+
+     What you and somebody else have in common, on their profile, when
+     you are signed in. No score and no percentage -- deliberately.
+     A number invites comparison between people, and the useful thing
+     here is the overlap itself: a genre you both read is a
+     conversation, "68%" is not.
+
+     Nothing in common means the box is not drawn at all.
+     ================================================================== */
+
+  function sameBook(t, a){
+    return String(t || "").trim().toLowerCase() + "\u0000" + String(a || "").trim().toLowerCase();
+  }
+
+  /* Every book a member has put their name to, reviewed or recommended,
+     as a map of key -> the title as they spelled it. */
+  function booksOf(id){
+    var out = {};
+    var row = null;
+    rows.forEach(function(r){ if (r.id === id) row = r; });
+    ((row && row.b.items) || []).forEach(function(it){
+      if (it && it.t) out[sameBook(it.t, it.a)] = it.t;
+    });
+    recRows.forEach(function(r){
+      if (r.user_id === id && r.title) out[sameBook(r.title, r.author)] = r.title;
+    });
+    return out;
+  }
+
+  function overlap(a, b){
+    var lower = (b || []).map(function(x){ return String(x).toLowerCase(); });
+    return (a || []).filter(function(x){ return lower.indexOf(String(x).toLowerCase()) >= 0; });
+  }
+
+  function paintTaste(theirRow){
+    var box = $("utaste");
+    if (!box) return;
+    box.textContent = "";
+
+    /* Signed out there is no "you", and on your own profile the answer
+       is everything, which is not worth saying. */
+    if (!uid || !mine || !theirRow || theirRow.id === uid) { box.hidden = true; return; }
+
+    var genres  = overlap(mine.b.genres,  theirRow.b.genres);
+    var authors = overlap(mine.b.authors, theirRow.b.authors);
+
+    var myBooks = booksOf(uid), theirBooks = booksOf(theirRow.id);
+    var shared = Object.keys(myBooks).filter(function(k){ return theirBooks[k]; })
+                        .map(function(k){ return myBooks[k]; });
+
+    if (!genres.length && !authors.length && !shared.length) { box.hidden = true; return; }
+    box.hidden = false;
+
+    var h = document.createElement("span");
+    h.className = "tastehead";
+    h.textContent = "What you have in common";
+    box.appendChild(h);
+
+    function line(label, items, cls){
+      if (!items.length) return;
+      var row = document.createElement("div");
+      row.className = "tasteline";
+      var l = document.createElement("span");
+      l.className = "tastelabel";
+      l.textContent = label;
+      row.appendChild(l);
+      var chips = document.createElement("div");
+      chips.className = "chips" + (cls ? " " + cls : "");
+      /* Capped at four. A profile is a glance, and somebody who shares
+         eleven genres with you does not need all eleven listed to make
+         the point. */
+      items.slice(0, 4).forEach(function(x){ chips.appendChild(chip(x)); });
+      if (items.length > 4) {
+        var more = document.createElement("span");
+        more.className = "tastemore";
+        more.textContent = "and " + (items.length - 4) + " more";
+        chips.appendChild(more);
+      }
+      row.appendChild(chips);
+      box.appendChild(row);
+    }
+
+    line("Genres",  genres);
+    line("Authors", authors, "quiet");
+    line(shared.length === 1 ? "Book you have both read" : "Books you have both read", shared);
+  }
+
+  /* ==================================================================
+     Badges  (Phase 6)
+
+     Computed, never awarded. Every one of these is a fact already in
+     the database, counted at paint time -- nothing is stored, nothing
+     is granted, and there is no admin screen, because a badge somebody
+     has to remember to hand out is a badge that stops being handed
+     out.
+
+     Only earned badges are drawn. A row of greyed-out things you have
+     not done is a list of failures, and this is a book club.
+     ================================================================== */
+
+  var clubReads = [], haveClubReads = true;
+
+  function loadClubReads(){
+    if (!SB || !haveClubReads) return Promise.resolve();
+    return SB.from("club_reads").select("user_id,month").then(function(res){
+      if (res.error) {
+        if (res.error.code === "42P01" || /club_reads/.test(String(res.error.message || ""))) {
+          haveClubReads = false;
+        }
+        clubReads = [];
+      } else {
+        clubReads = res.data || [];
+      }
+      paintClubRead();
+      if (VIEWING) paintUser(); else paintProfile();
+    }, function(){ clubReads = []; });
+  }
+
+  /* Every month this member has voted in, so a streak can be counted.
+     Separate from loadVotes(), which asks only about the open ballot:
+     widening that query would make the poll depend on history it does
+     not use. */
+  var voteMonths = {};
+  function loadVoteHistory(){
+    if (!SB) return Promise.resolve();
+    return SB.from("votes").select("user_id,month").then(function(res){
+      voteMonths = {};
+      if (res.error) return;
+      (res.data || []).forEach(function(r){
+        (voteMonths[r.user_id] = voteMonths[r.user_id] || []).push(r.month);
+      });
+    }, function(){ voteMonths = {}; });
+  }
+
+  /* The longest run of consecutive months, counting calendar gaps
+     rather than list positions: January and March are two votes, not a
+     streak of two. */
+  function longestStreak(months){
+    var ns = (months || []).map(function(m){
+      var p = String(m).split("-");
+      return (+p[0]) * 12 + (+p[1]) - 1;        /* months since year 0 */
+    }).filter(function(n){ return isFinite(n); })
+      .sort(function(a, b){ return a - b; });
+
+    var best = 0, run = 0, prev = null;
+    ns.forEach(function(n){
+      if (prev === null || n !== prev) {
+        run = (prev !== null && n === prev + 1) ? run + 1 : 1;
+        if (run > best) best = run;
+        prev = n;
+      }
+    });
+    return best;
+  }
+
+  function badgesFor(id){
+    var row = null;
+    rows.forEach(function(r){ if (r.id === id) row = r; });
+    var reviews = ((row && row.b.items) || []).length;
+    var streak  = longestStreak(voteMonths[id]);
+    var picks   = clubReads.filter(function(r){ return r.user_id === id; }).length;
+
+    var out = [];
+    /* "First review" and "5 reviews" are not exclusive on purpose:
+       passing five does not undo having started. */
+    if (reviews >= 1) out.push({ t: "First review",           d: "Wrote a review" });
+    if (reviews >= 5) out.push({ t: "5 reviews",              d: "Wrote five reviews" });
+    if (streak  >= 3) out.push({ t: "Voted 3 months running", d: "Voted in three consecutive monthly ballots" });
+    if (picks   >= 3) out.push({ t: "Read 3 club picks",      d: "Read three of the club's monthly books" });
+    return out;
+  }
+
+  function paintBadges(boxId, id){
+    var box = $(boxId);
+    if (!box) return;
+    box.textContent = "";
+    var list = badgesFor(id);
+    box.hidden = !list.length;
+    if (!list.length) return;
+    list.forEach(function(b){
+      var el = document.createElement("span");
+      el.className = "badge";
+      el.textContent = b.t;
+      el.title = b.d;
+      box.appendChild(el);
+    });
+  }
+
+  /* "I read this one", on the club book. Same shape as the
+     want-to-read button: it does not go dead once pressed, it becomes
+     the way to take it back. */
+  function paintClubRead(){
+    var row = $("sularow");
+    if (!row) return;
+    var old = row.querySelector(".readclub");
+    if (old) old.remove();
+    var month = row.getAttribute("data-month");
+    if (!uid || !haveClubReads || !month) return;
+
+    var mineRow = null;
+    clubReads.forEach(function(r){ if (r.user_id === uid && r.month === month) mineRow = r; });
+
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = mineRow ? "btn ghost on readclub" : "btn ghost readclub";
+    b.style.cssText = "padding:7px 15px;font-size:.76rem";
+    b.textContent = mineRow ? "you read this" : "I read this one";
+    b.setAttribute("aria-pressed", mineRow ? "true" : "false");
+    b.addEventListener("click", function(){
+      b.disabled = true;
+      var q = mineRow
+        ? SB.from("club_reads").delete().eq("user_id", uid).eq("month", month)
+        : SB.from("club_reads").insert({ user_id: uid, month: month });
+      q.then(function(res){
+        b.disabled = false;
+        if (res && res.error) { revNote.textContent = failMsg(res.error); return; }
+        return loadClubReads();
+      }, function(err){ b.disabled = false; revNote.textContent = failMsg(err); });
+    });
+    row.appendChild(b);
   }
 
   function whoFromHash(){
@@ -1172,7 +1529,9 @@
                  .concat(statsFor(r.b, r.id));
     $("ustats").textContent = line.join(" \u00b7 ");
 
+    paintBadges("ubadges", r.id);
     paintCard($("ucard"), r.b, r.id);
+    paintTaste(r);
     paintFollowers("ufans", "ufanscount", "ufanswrap", r.id);
 
     /* ---------- follow, or the way back to your own shelf ---------- */
@@ -1310,6 +1669,7 @@
     /* Your card as everybody else sees it, then the form that changes
        it. Seeing the result above the controls is the point: the
        public profile is the thing being edited. */
+    paintBadges("pbadges", uid);
     paintCard($("pcard"), mine.b, uid);
     fillCard();
     paintFollowers("pfans", "pfanscount", "pfanswrap", uid);
@@ -1811,10 +2171,12 @@
             return refresh();
           })
           .then(function(){
-            joinMsg.textContent="You\u2019re in. Beyond the Blurb is where you write on your shelf.";
+            joinMsg.textContent="You\u2019re in.";
+            var optedIn = v.ok;
             joinForm.reset();
             editingName=false;
-            setTimeout(function(){ location.hash="#blurb"; }, 800);
+            /* One optional step before the books. Phase 4. */
+            setTimeout(function(){ showWelcome(optedIn); }, 600);
           });
       })
       .then(null,function(err){
@@ -2138,6 +2500,8 @@
           function(){ loadVotes(); })
       .on("postgres_changes", { event:"*", schema:"public", table:"want_to_read" },
           function(){ loadWant(); })
+      .on("postgres_changes", { event:"*", schema:"public", table:"club_reads" },
+          function(){ loadClubReads(); })
       .subscribe();
   } catch (e) {}
 
@@ -3002,12 +3366,14 @@
     adopt(res && res.data ? res.data.session : null);
     return loadAdmin();
   }).then(refresh, refresh).then(loadRecs, loadRecs)
-    .then(loadVotes, loadVotes).then(loadWant, loadWant);
+    .then(loadVotes, loadVotes).then(loadWant, loadWant)
+    .then(loadVoteHistory, loadVoteHistory).then(loadClubReads, loadClubReads);
 
   SB.auth.onAuthStateChange(function(evt, session){
     adopt(session);
     loadAdmin().then(refresh, refresh).then(loadRecs, loadRecs)
-      .then(loadVotes, loadVotes).then(loadWant, loadWant);
+      .then(loadVotes, loadVotes).then(loadWant, loadWant)
+      .then(loadVoteHistory, loadVoteHistory).then(loadClubReads, loadClubReads);
   });
 
   /* The tabs are wired once, against markup that is in the page from

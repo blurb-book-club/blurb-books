@@ -563,3 +563,31 @@ button.chip:disabled{cursor:default;opacity:.55}
 /* The reason under a recommendation in a profile list. */
 .shelf li .recwhy{flex-basis:100%;font-size:.82rem;line-height:1.45;
   color:var(--muted);margin-top:2px}
+
+/* ---------- the welcome step (Phase 4) ---------- */
+/* A real link, not a dare. Quiet, but underlined and the same size as
+   the words around it -- "Skip for now" that looks disabled is a trick. */
+.skiplink{font-weight:800;font-size:.88rem;color:var(--muted);
+  text-underline-offset:4px}
+.skiplink:hover{color:var(--ink-deep)}
+
+/* ---------- taste match (Phase 5) ---------- */
+.tastebox{display:flex;flex-direction:column;gap:10px;
+  padding:14px 16px;border:2.5px dashed var(--rule);border-radius:14px;
+  background:var(--ink-soft)}
+.tastehead{font-family:var(--display);font-size:1rem;color:var(--ink-deep)}
+.tasteline{display:flex;flex-direction:column;gap:6px}
+.tastelabel{font-family:var(--body);font-weight:800;font-size:.74rem;
+  letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.tastebox .chip{background:var(--card)}
+.tastemore{align-self:center;font-size:.8rem;color:var(--muted);font-weight:700}
+
+/* ---------- badges (Phase 6) ---------- */
+/* Small and on-brand, as asked. A badge is a fact, not a trophy: no
+   gold, no shine, and no medal shapes. It sits above the reader card
+   like a line of stickers on the spine. */
+.badges{display:flex;flex-wrap:wrap;gap:7px}
+.badge{display:inline-flex;align-items:center;
+  font-family:var(--body);font-weight:800;font-size:.74rem;line-height:1;
+  letter-spacing:.02em;padding:7px 12px;border-radius:999px;
+  border:2.5px solid var(--ink);background:var(--hi);color:var(--ink-deep)}

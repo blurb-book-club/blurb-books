@@ -31,6 +31,67 @@
   </div>
 </nav>
 
+<!-- ========== WELCOME: one optional step after joining ========== -->
+<!-- Reached only by signing up, and reachable again from nowhere. It is
+     one screen, everything on it is optional, and "Skip for now" is a
+     real link and not a dare: somebody who wants to get straight to the
+     books should be able to. -->
+<main id="p-welcome" class="page" data-page="welcome" hidden>
+  <div class="wrap stack" style="gap:30px">
+
+    <div class="stack" style="gap:10px">
+      <h1 class="h1">Tell us what you read</h1>
+      <p class="lede">
+        All optional, and you can change any of it later on your shelf.
+        It goes on your public profile so other readers can find you.
+      </p>
+      <!-- Only shown to somebody who ticked the box at sign-up. It says
+           what the answers are FOR, which is the honest thing to tell
+           somebody you are about to ask questions of. -->
+      <p class="note" id="wrecsnote" hidden style="margin:0">
+        You asked for personalised recommendations &mdash; these answers are
+        what they will be based on.
+      </p>
+    </div>
+
+    <section class="card minw stack" style="gap:18px">
+
+      <div class="stack" style="gap:8px">
+        <span class="flabel" id="wgenreslabel">Genres you read</span>
+        <div class="chips pick" id="wgenres" role="group" aria-labelledby="wgenreslabel"></div>
+      </div>
+
+      <div class="stack" style="gap:8px">
+        <label class="flabel" for="wauthorin">Favourite authors</label>
+        <div class="row" style="gap:8px">
+          <input class="field" id="wauthorin" type="text" maxlength="80"
+                 placeholder="One at a time" style="flex:1 1 180px">
+          <button class="btn ghost" type="button" id="wauthoradd">Add</button>
+        </div>
+        <div class="chips" id="wauthorlist"></div>
+        <span class="note" id="wauthornote" style="margin:0"></span>
+      </div>
+
+      <div class="stack" style="gap:8px">
+        <span class="flabel">A book you&rsquo;re reading now</span>
+        <div class="twoup">
+          <input class="field" id="wreadt" type="text" maxlength="120" placeholder="Title"
+                 aria-label="Title of the book you are reading now">
+          <input class="field" id="wreada" type="text" maxlength="80" placeholder="Author"
+                 aria-label="Author of the book you are reading now">
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <button class="btn" type="button" id="wsave">Save and carry on</button>
+        <a class="skiplink" href="#blurb" id="wskip">Skip for now</a>
+      </div>
+      <span class="note" id="wmsg" style="margin:0" aria-live="polite"></span>
+    </section>
+
+  </div>
+</main>
+
 <!-- ========== HOME ========== -->
 <main id="p-home" class="page" data-page="home">
   <div class="wrap stack" style="gap:34px">
@@ -64,7 +125,7 @@
                edited, and a shelf keyed on copy loses the book the first
                time somebody fixes a typo -- the same reason data-opt
                exists on the ballot. -->
-          <div class="row" id="sularow" data-title="Sula" data-author="Toni Morrison">
+          <div class="row" id="sularow" data-title="Sula" data-author="Toni Morrison" data-month="2026-12">
             <button class="btn ghost" id="sulamore" type="button" hidden>Read more</button>
           </div>
         </div>
@@ -489,7 +550,14 @@
         <!-- The reader card. Built entirely in script, and hidden until
              there is something in it: a member who has filled nothing in
              should look quiet, not unfinished. -->
+        <div class="badges" id="ubadges" hidden></div>
+
         <div class="readercard" id="ucard" hidden></div>
+
+        <!-- Taste match. Built in script and hidden unless there is
+             something in it: "you have nothing in common" is not a
+             thing worth printing on somebody's profile. -->
+        <div class="tastebox" id="utaste" hidden></div>
         <div class="stack" style="gap:10px" id="urecwrap" hidden>
           <div class="row" style="justify-content:space-between">
             <h2 class="h2" style="font-size:1.5rem" id="urechead"></h2>
@@ -586,6 +654,8 @@
             Nothing yet. <a href="#recs">Our Recs</a> is where you push one.
           </p>
         </div>
+
+        <div class="badges" id="pbadges" hidden></div>
 
         <div class="readercard" id="pcard" hidden></div>
 
