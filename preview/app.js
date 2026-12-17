@@ -906,7 +906,7 @@
       ? "Nothing pushed yet. Our Recs is where you push one."
       : "Nothing recommended yet.";
     return mine
-      ? "Nothing on the list yet. There is a ＋ want to read button under every book on the site."
+      ? "Nothing on the list yet. There is a + want to read button under every book on the site."
       : "Nothing on their list yet.";
   }
 
@@ -1003,7 +1003,7 @@
 
     /* On somebody else's shelf, the way to put it on your own. */
     if (!mine && which !== "want") {
-      var add = wantBtn(bk.t, bk.a, bk.c);
+      var add = wantBtn(bk.t, bk.a, bk.c, true);
       if (add) { add.classList.add("shelfadd"); li.appendChild(add); }
     }
 
@@ -1439,7 +1439,7 @@
     var b = document.createElement("button");
     b.type = "button";
     b.className = mineRow ? "btn ghost on readclub" : "btn ghost readclub";
-    b.style.cssText = "padding:7px 15px;font-size:.76rem";
+    b.classList.add("small");
     b.textContent = mineRow ? "you read this" : "I read this one";
     b.setAttribute("aria-pressed", mineRow ? "true" : "false");
     b.addEventListener("click", function(){
@@ -3119,7 +3119,7 @@
     var b = document.createElement("button");
     b.type = "button";
     b.className = "btn ghost";
-    b.style.cssText = "padding:7px 15px;font-size:.76rem";
+    b.classList.add("small");
     if (already) {
       b.disabled = true;
       b.textContent = "on your shelf";
@@ -3150,14 +3150,14 @@
     q.then(function(res){
       wantBusy = false;
       if (res && res.error) {
-        if (btn) { btn.disabled = false; btn.textContent = existing ? "on your list" : "＋ want to read"; }
+        if (btn) { btn.disabled = false; btn.textContent = existing ? "on your list" : "+ want to read"; }
         revNote.textContent = failMsg(res.error);
         return;
       }
       return loadWant();
     }, function(err){
       wantBusy = false;
-      if (btn) { btn.disabled = false; btn.textContent = existing ? "on your list" : "＋ want to read"; }
+      if (btn) { btn.disabled = false; btn.textContent = existing ? "on your list" : "+ want to read"; }
       revNote.textContent = failMsg(err);
     });
   }
@@ -3169,14 +3169,22 @@
      the book is on the shelf -- it becomes the way back off. Wanting to
      read something is a thing people change their mind about, and a
      dead "on your list" button would make that a dead end. */
-  function wantBtn(title, author, cover){
+  function wantBtn(title, author, cover, quiet){
     if (!uid || !haveWant || !title) return null;
     var on = !!wantRowFor(title, author);
     var b = document.createElement("button");
     b.type = "button";
-    b.className = on ? "btn ghost on" : "btn ghost";
-    b.style.cssText = "padding:7px 15px;font-size:.76rem";
-    b.textContent = on ? "on your list" : "＋ want to read";
+    /* quiet: an underlined word rather than a blob. The cover grid gives
+       each card about 104px, and a blob button that cannot wrap is wider
+       than that -- it would hang out of the card. The cards already use
+       this understated style for "remove", so the two match. */
+    if (quiet) {
+      b.className = "shelfoff";
+      b.textContent = on ? "on your list" : "+ want to read";
+    } else {
+      b.className = on ? "btn ghost on small" : "btn ghost small";
+      b.textContent = on ? "on your list" : "+ want to read";
+    }
     b.setAttribute("aria-pressed", on ? "true" : "false");
     b.title = on ? "Take it off your want-to-read shelf" : "Put it on your want-to-read shelf";
     b.addEventListener("click", function(){ toggleWant(title, author, cover, b); });

@@ -553,7 +553,10 @@ button.chip:disabled{cursor:default;opacity:.55}
   background:none;border:0;padding:2px 0;color:var(--muted);
   text-decoration:underline;text-underline-offset:3px}
 .shelfoff:hover{color:var(--ink-deep)}
-.shelfadd{align-self:flex-start;margin-top:2px}
+.shelfadd{align-self:flex-start;margin-top:2px;
+  /* It is a .shelfoff inside a 104px card, so it wraps rather than
+     overflowing: two short lines fit where one long one does not. */
+  white-space:normal;text-align:left}
 .shelfempty{margin:0}
 
 /* The want-to-read button once the book is on the list: filled, so the
@@ -591,3 +594,10 @@ button.chip:disabled{cursor:default;opacity:.55}
   font-family:var(--body);font-weight:800;font-size:.74rem;line-height:1;
   letter-spacing:.02em;padding:7px 12px;border-radius:999px;
   border:2.5px solid var(--ink);background:var(--hi);color:var(--ink-deep)}
+
+/* A small .btn. The blob behind a button is a background image stretched
+   to whatever box the text makes, so a label that wraps to two lines
+   stretches a shape drawn for one and the button goes lumpy. These are
+   the short-label buttons that sit inside cards and lists: they get a
+   single line, always. */
+.btn.small{padding:7px 15px;font-size:.76rem;white-space:nowrap}
