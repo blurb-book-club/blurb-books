@@ -63,7 +63,12 @@ a{color:var(--ink)}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;margin-right:auto}
 .brand img{width:50px;height:50px;display:block;transition:transform .4s ease}
 .brand:hover img{transform:rotate(5deg)}
-.navlinks{display:flex;gap:4px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+/* align-items:center so the round icon sits on the same centre line as
+   the text pills. Without it the items stretch and the icon, which is
+   shorter than a padded link, rides up. */
+.navlinks{display:flex;align-items:center;gap:4px;flex-wrap:wrap;
+  list-style:none;margin:0;padding:0}
+.navlinks > li{display:flex;align-items:center}
 .navlinks a{
   display:block;text-decoration:none;font-weight:800;font-size:.86rem;letter-spacing:.3px;
   text-transform:lowercase;padding:9px 18px;border:2.5px solid transparent;border-radius:999px;color:var(--ink)}
@@ -285,15 +290,21 @@ a{color:var(--ink)}
    the right of its own circle — it could not shrink below 18px either side,
    so the "circle" was really a 41x38 ellipse with the glyph centred in what
    little room was left. */
-.navlinks a.meicon{display:inline-grid;place-items:center;padding:0;
+.navlinks a.meicon,
+.navlinks button.meicon{display:inline-grid;place-items:center;padding:0;
+  font:inherit;appearance:none;-webkit-appearance:none;cursor:pointer;
   width:38px;height:38px;box-sizing:border-box;border-radius:50%;
   border:2.5px solid var(--ink);color:var(--ink);background:var(--paper)}
-.navlinks a.meicon svg{display:block}
-.navlinks a.meicon:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.navlinks a.meicon svg,
+.navlinks button.meicon svg{display:block}
+.navlinks a.meicon:hover,
+.navlinks button.meicon:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 /* Must be restated here. ".navlinks a[aria-current]" has the same weight as
    the rule above and loses only because it appears earlier in the file, so
    without this the icon would never light up on its own page. */
-.navlinks a.meicon[aria-current="page"]{background:var(--hi);color:var(--ink-deep);
+.navlinks a.meicon[aria-current="page"],
+.navlinks button.meicon[aria-current="page"],
+.navlinks button.meicon[aria-expanded="true"]{background:var(--hi);color:var(--ink-deep);
   border-color:var(--ink)}
 .iglink{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;
   color:var(--ink);border:2.2px solid var(--rule);background:var(--paper);
@@ -330,7 +341,8 @@ a{color:var(--ink)}
   .navshort{display:inline}
   /* The icon keeps its circle when the text pills shrink: a 31px circle
      rather than a 38px one, but still a circle and still a 31px target. */
-  .navlinks a.meicon{width:31px;height:31px;border-width:2px}
+  .navlinks a.meicon,
+  .navlinks button.meicon{width:31px;height:31px;border-width:2px}
 }
 
 @media (max-width:560px){
