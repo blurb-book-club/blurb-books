@@ -678,15 +678,15 @@
     var guest = $("meguest"), body = $("mebody");
     if (!guest || !body) return;                 /* page not on this build */
 
-    /* The nav pair follows the session, not the shelf. Somebody signed in
-       who has not opened a shelf yet is still signed in, and offering them
-       "join" would invite a second account. */
+    /* "join" until you are a member, then your face. Which of the two is
+       shown follows the SESSION, not the shelf: somebody signed in who
+       has not opened a shelf yet is still signed in, and offering them
+       "join" would invite a second account. That distinction is the one
+       thing kept from the two-button version of this nav. */
     var inNav = !!uid;
-    [["navsignin", inNav], ["navjoin", inNav],
-     ["navshelf", !inNav], ["navsignout", !inNav]].forEach(function(pair){
-      var el = $(pair[0]);
-      if (el) el.hidden = pair[1];
-    });
+    var navJoin = $("navjoin"), navMe = $("navme");
+    if (navJoin) navJoin.hidden = inNav;
+    if (navMe)   navMe.hidden   = !inNav;
 
     var signedIn = !!(uid && mine);
 
@@ -1599,14 +1599,10 @@
     });
   });
 
-  /* The nav's own sign out, the only one a member sees without scrolling.
-     Same call as the two already on the pages. */
-  if ($("navsignout")) $("navsignout").addEventListener("click", function(){
-    SB.auth.signOut().then(function(){
-      editingName = false;
-      location.hash = "#home";
-    });
-  });
+  /* Signing out lives on the shelf, which is where the nav icon leads.
+     There is no sign out in the nav itself: the icon is a face, not a
+     menu, and a second sign-out button beside it would be a third way
+     to do something nobody does twice. */
 
   if (signOutBtn) signOutBtn.addEventListener("click", function(){
     SB.auth.signOut().then(function(){
