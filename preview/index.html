@@ -58,7 +58,15 @@
           <h2 class="h2" style="font-size:1.8rem">Sula</h2>
           <p class="muted">Toni Morrison &middot; 174pp &middot; first published 1973</p>
           <p id="sulatext">Nel and Sula grow up together in the Bottom, a Black neighbourhood built up in the hills above an Ohio mill town because somebody once sold the land as a joke. One of them stays, marries, and keeps to the rules. The other leaves for ten years and comes back caring about none of them. There is a drowning in it that neither of them ever talks about, and under two hundred pages in which Morrison gets the whole town to take a side.</p>
-          <div class="row"><button class="btn ghost" id="sulamore" type="button" hidden>Read more</button></div>
+          <!-- data-title and data-author are what the want-to-read button
+               stores. They are attributes rather than scraped from the
+               heading above, because the heading is copy and copy gets
+               edited, and a shelf keyed on copy loses the book the first
+               time somebody fixes a typo -- the same reason data-opt
+               exists on the ballot. -->
+          <div class="row" id="sularow" data-title="Sula" data-author="Toni Morrison">
+            <button class="btn ghost" id="sulamore" type="button" hidden>Read more</button>
+          </div>
         </div>
       </div>
     </section>
@@ -308,6 +316,17 @@
           <input id="rauthor" class="field" maxlength="80" autocomplete="off">
         </div>
 
+        <!-- Optional, and said so on the label rather than discovered by
+             pressing the button. 200 characters because this is a caption
+             under a cover, not a second review -- reviews have their own
+             form, one tab to the left. -->
+        <div class="stack" style="gap:6px;grid-column:1/-1">
+          <label for="rwhy" class="flabel">Why? <span class="muted">(optional)</span></label>
+          <input id="rwhy" class="field" maxlength="200" autocomplete="off"
+                 placeholder="One line on why it is worth it.">
+          <span class="note" id="rwhycount" style="margin:0" aria-live="polite"></span>
+        </div>
+
         <!-- The same bargain the review composer makes: show what was
              found and let the writer accept or refuse it. Never rewrite
              silently -- a title-only search for "Chess" returns Bobby
@@ -466,6 +485,11 @@
             <div class="byline"><span class="muted" id="ustats"></span></div>
           </div>
         </div>
+
+        <!-- The reader card. Built entirely in script, and hidden until
+             there is something in it: a member who has filled nothing in
+             should look quiet, not unfinished. -->
+        <div class="readercard" id="ucard" hidden></div>
         <div class="stack" style="gap:10px" id="urecwrap" hidden>
           <div class="row" style="justify-content:space-between">
             <h2 class="h2" style="font-size:1.5rem" id="urechead"></h2>
@@ -482,7 +506,24 @@
           <h2 class="h2" style="font-size:1.6rem">On their shelf</h2>
           <span class="muted" id="ucount"></span>
         </div>
-        <div id="uitems" class="stack" style="gap:16px"></div>
+        <!-- Three shelves, one at a time. role=tablist so the arrow keys
+             work and a screen reader announces "tab 2 of 3"; the panel
+             below is a single container that gets repainted rather than
+             three panels that get hidden, because only one is ever
+             wanted and three would be three times the covers to load. -->
+        <div class="shelftabs" role="tablist" aria-label="Their shelf">
+          <button class="shelftab" type="button" role="tab" id="utab-reviewed"
+                  data-tab="reviewed" aria-selected="true"
+                  aria-controls="ugrid">Reviewed</button>
+          <button class="shelftab" type="button" role="tab" id="utab-recommended"
+                  data-tab="recommended" aria-selected="false" tabindex="-1"
+                  aria-controls="ugrid">Recommended</button>
+          <button class="shelftab" type="button" role="tab" id="utab-want"
+                  data-tab="want" aria-selected="false" tabindex="-1"
+                  aria-controls="ugrid">Want to read</button>
+        </div>
+        <div class="covergrid" id="ugrid" role="tabpanel"
+             aria-labelledby="utab-reviewed"></div>
         <p class="muted" id="uempty" hidden>Nothing on it yet.</p>
       </section>
 
@@ -493,6 +534,14 @@
           <span class="muted" id="ufolcount"></span>
         </div>
         <ul id="ufollowing" class="shelf"></ul>
+      </section>
+
+      <section class="stack" style="gap:16px" id="ufanswrap" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">Followers</h2>
+          <span class="muted" id="ufanscount"></span>
+        </div>
+        <ul id="ufans" class="shelf"></ul>
       </section>
     </div>
 
@@ -538,9 +587,78 @@
           </p>
         </div>
 
+        <div class="readercard" id="pcard" hidden></div>
+
         <div class="row">
           <a class="btn" href="#blurb">Write a review</a>
           <button class="btn ghost" id="psignout" type="button">Sign out</button>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           The reader card, editable
+
+           Everything here is optional and saved together by one button.
+           One button rather than five is deliberate: five separate saves
+           is five chances to half-finish, and this is one thought about
+           yourself, not five settings.
+           =============================================================== -->
+      <section class="card minw stack" style="gap:18px" id="cardedit">
+        <div class="stack" style="gap:6px">
+          <h2 class="h2" style="font-size:1.6rem">Your reader card</h2>
+          <p class="note" style="margin:0">
+            All optional, and all visible on your public profile. Anything you
+            leave empty simply doesn&rsquo;t show.
+          </p>
+        </div>
+
+        <div class="stack" style="gap:6px">
+          <label class="flabel" for="cardbio">A short bio</label>
+          <textarea class="field" id="cardbio" rows="2" maxlength="140"
+                    placeholder="What you read, in a sentence."></textarea>
+          <span class="note" id="cardbiocount" style="margin:0" aria-live="polite"></span>
+        </div>
+
+        <div class="stack" style="gap:8px">
+          <span class="flabel" id="cardgenreslabel">Genres you read</span>
+          <div class="chips pick" id="cardgenres" role="group"
+               aria-labelledby="cardgenreslabel"></div>
+        </div>
+
+        <div class="stack" style="gap:8px">
+          <label class="flabel" for="cardauthorin">Favourite authors</label>
+          <div class="row" style="gap:8px">
+            <input class="field" id="cardauthorin" type="text" maxlength="80"
+                   placeholder="One at a time" style="flex:1 1 180px">
+            <button class="btn ghost" type="button" id="cardauthoradd">Add</button>
+          </div>
+          <div class="chips" id="cardauthorlist"></div>
+          <span class="note" id="cardauthornote" style="margin:0"></span>
+        </div>
+
+        <div class="stack" style="gap:8px">
+          <span class="flabel">Reading now</span>
+          <div class="twoup">
+            <input class="field" id="cardreadt" type="text" maxlength="120" placeholder="Title"
+                   aria-label="Title of the book you are reading now">
+            <input class="field" id="cardreada" type="text" maxlength="80" placeholder="Author"
+                   aria-label="Author of the book you are reading now">
+          </div>
+        </div>
+
+        <div class="stack" style="gap:8px">
+          <span class="flabel">The book that made you a reader</span>
+          <div class="twoup">
+            <input class="field" id="cardstartt" type="text" maxlength="120" placeholder="Title"
+                   aria-label="Title of the book that made you a reader">
+            <input class="field" id="cardstarta" type="text" maxlength="80" placeholder="Author"
+                   aria-label="Author of the book that made you a reader">
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn" type="button" id="cardsave">Save your card</button>
+          <span class="note" id="cardmsg" style="margin:0" aria-live="polite"></span>
         </div>
       </section>
 
@@ -557,6 +675,14 @@
         </p>
       </section>
 
+      <section class="stack" style="gap:16px" id="pfanswrap" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">Your followers</h2>
+          <span class="muted" id="pfanscount"></span>
+        </div>
+        <ul id="pfans" class="shelf"></ul>
+      </section>
+
       <section class="stack" style="gap:16px" id="pfeedwrap" hidden>
         <div class="row" style="justify-content:space-between">
           <h2 class="h2" style="font-size:1.6rem">Their reviews</h2>
@@ -570,10 +696,27 @@
 
       <section class="stack" style="gap:16px">
         <div class="row" style="justify-content:space-between">
-          <h2 class="h2" style="font-size:1.6rem">Your reviews</h2>
+          <h2 class="h2" style="font-size:1.6rem">Your shelf</h2>
           <span class="muted" id="pcount"></span>
         </div>
-        <div id="pitems" class="stack" style="gap:16px"></div>
+        <!-- Three shelves, one at a time. role=tablist so the arrow keys
+             work and a screen reader announces "tab 2 of 3"; the panel
+             below is a single container that gets repainted rather than
+             three panels that get hidden, because only one is ever
+             wanted and three would be three times the covers to load. -->
+        <div class="shelftabs" role="tablist" aria-label="Your shelf">
+          <button class="shelftab" type="button" role="tab" id="ptab-reviewed"
+                  data-tab="reviewed" aria-selected="true"
+                  aria-controls="pgrid">Reviewed</button>
+          <button class="shelftab" type="button" role="tab" id="ptab-recommended"
+                  data-tab="recommended" aria-selected="false" tabindex="-1"
+                  aria-controls="pgrid">Recommended</button>
+          <button class="shelftab" type="button" role="tab" id="ptab-want"
+                  data-tab="want" aria-selected="false" tabindex="-1"
+                  aria-controls="pgrid">Want to read</button>
+        </div>
+        <div class="covergrid" id="pgrid" role="tabpanel"
+             aria-labelledby="ptab-reviewed"></div>
         <p class="muted" id="pempty" hidden>
           Nothing on it yet. <a href="#blurb">Beyond the Blurb</a> is where you add the first one.
         </p>
