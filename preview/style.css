@@ -132,7 +132,28 @@ a{color:var(--ink)}
 .btn.ghost:nth-of-type(3n){background-image:var(--btn-co)}
 /* the two buttons in the hero are a pair, so they wear the same wobble:
    --btn-ao is the outline of the very same blob as --btn-a */
-.hero .btn.ghost{background-image:var(--btn-ao)}
+/* A PAIR of buttons shares one blob.
+
+   Buttons normally cycle through three hand-drawn shapes by position,
+   which is what stops a page of them looking stamped out. But two
+   buttons sitting side by side offering the same KIND of choice are
+   not a sequence, they are a pair -- and a pair in two different
+   shapes reads as two different sorts of thing rather than two options
+   of equal weight.
+
+   So inside .btnpair (and the hero, which has always done this) the
+   ghost takes --btn-ao: the outline of the very same blob as --btn-a,
+   so the two are identical in shape and size and differ only in fill.
+   The hover wobble is matched for the same reason -- a pair that tilts
+   in opposite directions is still two different things. */
+.hero .btn.ghost,
+.btnpair .btn.ghost,
+.btnpair .btn.ghost:nth-of-type(2n),
+.btnpair .btn.ghost:nth-of-type(3n){background-image:var(--btn-ao)}
+.btnpair .btn:nth-of-type(2n),
+.btnpair .btn:nth-of-type(3n){background-image:var(--btn-a)}
+.btnpair .btn:nth-of-type(2n):hover,
+.btnpair .btn:nth-of-type(2n):focus-visible{transform:translate(3px,4px) rotate(-1.2deg)}
 .btn:hover,.btn:focus-visible{transform:translate(3px,4px) rotate(-1.2deg);
   filter:drop-shadow(1px 2px 0 var(--hi))}
 .btn.ghost:hover,.btn.ghost:focus-visible{filter:drop-shadow(1px 2px 0 var(--ink-soft))}
