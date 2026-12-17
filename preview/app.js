@@ -389,78 +389,39 @@
   /* Who you follow, and what they have been reading. Both are drawn
      from `rows`, which the wall already loaded, so neither costs a
      query. */
-  function paintFollowing(){
-    var ul = $("pfollowing"), empty = $("pfolempty"), count = $("pfolcount");
-    if(!ul) return;
-    ul.textContent = "";
-
-    var who = Object.keys(following);
-    count.textContent = who.length
-      ? who.length + (who.length === 1 ? " reader" : " readers")
-      : "";
-    empty.hidden = who.length > 0;
-
-    /* A name, how much is on their shelf, and the way back out. */
-    who.forEach(function(id){
-      var row = null;
-      rows.forEach(function(r){ if(r.id === id) row = r; });
-      var li = document.createElement("li");
-
-      var nm = document.createElement("span");
-      nm.className = "t";
-      nm.appendChild(memberLink(row && row.b, row ? signature(row.b) : "A reader"));
-      li.appendChild(nm);
-
-      var n = row ? (row.b.items || []).length : 0;
-      var m = document.createElement("span");
-      m.className = "m";
-      m.textContent = n === 1 ? "1 review" : n + " reviews";
-      li.appendChild(m);
-
-      var off = document.createElement("button");
-      off.type = "button";
-      off.className = "btn ghost";
-      off.style.cssText = "padding:6px 14px;font-size:.74rem";
-      off.textContent = "unfollow";
-      off.addEventListener("click", function(){ off.disabled = true; setFollow(id, false); });
-      li.appendChild(off);
-
-      ul.appendChild(li);
-    });
-
-    paintFeed(who);
-  }
+  /* The lists of people moved into a dialog, opened from the counts on
+     the stat line. See openPeople(). Printing both lists down the page
+     was most of what made the profile long. */
+  /* From people you follow: the three newest, compact, and clamped like
+     every other review on the site. A feed is a nudge, not a reading
+     list -- "See all" goes to the wall, which is the place built for
+     reading them. */
+  var FEED_SHOWN = 3;
 
   function paintFeed(who){
-    var wrap = $("pfeedwrap"), box = $("pfeed"), empty = $("pfeedempty"), count = $("pfeedcount");
-    if(!wrap) return;
-    wrap.hidden = !who.length;
-    if(!who.length) return;
+    var wrap = $("pfeedwrap"), box = $("pfeed");
+    if (!box || !wrap) return;
     box.textContent = "";
 
     var mix = [];
     rows.forEach(function(r){
-      if(following[r.id] !== true) return;
+      if (!following[r.id]) return;
       (r.b.items || []).forEach(function(it){
-        if(it && typeof it === "object") mix.push({ b:r.b, name:signature(r.b), it:it });
+        if (it && typeof it === "object") mix.push({ it: it, b: r.b, uid: r.id });
       });
     });
-    mix.sort(function(a,b){ return (b.it.at||0) - (a.it.at||0); });
+    mix.sort(function(x, y){ return (y.it.at || 0) - (x.it.at || 0); });
 
-    count.textContent = mix.length
-      ? mix.length + (mix.length === 1 ? " review" : " reviews")
-      : "";
-    empty.hidden = mix.length > 0;
+    wrap.hidden = mix.length === 0;
+    if (!mix.length) return;
 
-    /* The most recent twenty. A feed is for keeping up, not for reading
-       somebody's whole shelf -- their shelf is the place for that. */
-    mix.slice(0, 20).forEach(function(r){
+    mix.slice(0, FEED_SHOWN).forEach(function(r){
       var card = document.createElement("article");
-      card.className = "card minw stack";
-      card.style.gap = "10px";
+      card.className = "card minw stack feedcard";
+      card.style.gap = "9px";
 
       var rt = null;
-      if(r.it.s){
+      if (r.it.s) {
         rt = document.createElement("span");
         rt.className = "rating";
         fillRating(rt, r.it.s);
@@ -470,9 +431,8 @@
       h.textContent = (r.it.t || "Untitled") + (r.it.a ? " \u2014 " + r.it.a : "");
       card.appendChild(bookRow(r.it, [rt, h]));
 
-      if(r.it.b){
+      if (r.it.b) {
         var para = document.createElement("p");
-        para.style.margin = "0";
         para.textContent = r.it.b;
         card.appendChild(para);
       }
@@ -483,19 +443,22 @@
       nm.style.fontWeight = "800";
       nm.style.color = "var(--ink-deep)";
       nm.appendChild(document.createTextNode("\u2014 "));
-      nm.appendChild(memberLink(r.b, r.name));
+      nm.appendChild(memberLink(r.b));
       by.appendChild(nm);
-      if(r.it.at){
-        var when = document.createElement("span");
-        when.className = "muted";
-        when.textContent = new Date(r.it.at).toLocaleDateString(undefined,
-          { year:"numeric", month:"short", day:"numeric" });
-        by.appendChild(when);
-      }
       card.appendChild(by);
+
+      /* The same way in as the wall: the whole review in the dialog,
+         never printed down the page. markCut() adds the button once the
+         page is on screen and it can tell whether the text is cut. */
+      card.addEventListener("click", function(e){
+        if (e.target.closest("a,button")) return;
+        openReview(r, null);
+      });
       box.appendChild(card);
     });
+    setTimeout(markCut, 0);
   }
+
 
   /* ================= SOMEBODY ELSE'S SHELF =================
      Everything here is already public: the shelves table is readable by
@@ -629,7 +592,7 @@
   /* The card as everybody else sees it. Empty fields are not rendered
      at all -- an empty profile should look like a quiet one, not like a
      form somebody abandoned. */
-  function paintCard(into, b, id){
+  function paintCard(into, b, id, skipBooks){
     if (!into) return;
     into.textContent = "";
     if (!b) { into.hidden = true; return; }
@@ -662,7 +625,9 @@
       any = true;
     }
 
-    if (b.reading || b.starter) {
+    /* On your own shelf the two books get a section of their own, so
+       the card does not print them twice. */
+    if (!skipBooks && (b.reading || b.starter)) {
       var books = document.createElement("div");
       books.className = "cardbooks";
       if (b.reading) books.appendChild(cardBook("Reading now", b.reading));
@@ -675,37 +640,7 @@
   }
 
   /* The people who follow somebody, as a list rather than a number. */
-  function paintFollowers(ulId, countId, wrapId, id){
-    var ul = $(ulId), wrap = $(wrapId);
-    if (!ul || !wrap) return;
-    ul.textContent = "";
 
-    var who = followedBy[id] || [];
-    wrap.hidden = who.length === 0;
-    var count = $(countId);
-    if (count) count.textContent = who.length
-      ? who.length + (who.length === 1 ? " reader" : " readers")
-      : "";
-
-    who.forEach(function(fid){
-      var row = null;
-      rows.forEach(function(r){ if (r.id === fid) row = r; });
-      var li = document.createElement("li");
-
-      var nm = document.createElement("span");
-      nm.className = "t";
-      nm.appendChild(memberLink(row && row.b, row ? signature(row.b) : "A reader"));
-      li.appendChild(nm);
-
-      var n = row ? (row.b.items || []).length : 0;
-      var m = document.createElement("span");
-      m.className = "m";
-      m.textContent = n === 1 ? "1 review" : n + " reviews";
-      li.appendChild(m);
-
-      ul.appendChild(li);
-    });
-  }
 
 
   /* ---------- the reader card, as a form ---------- */
@@ -869,6 +804,11 @@
     if (save) save.disabled = true;
     if (msg) msg.textContent = "Saving…";
 
+    /* Name and username ride along, because this dialog is now the only
+       place either can be changed from the shelf. They go through the
+       shelves update separately, after the card is saved. */
+    var newName = ($("cardname") ? $("cardname").value : "").replace(/\s+/g," ").trim().slice(0,40);
+    var newUser = ($("cardusername") ? $("cardusername").value : "").trim().toLowerCase();
     var had = mine ? mine.b : null;
     Promise.all([
       coverFor(rt, ra, had && had.reading),
@@ -886,10 +826,23 @@
         starter_cover_id: st ? covers[1] : null
       });
     }).then(function(){
+      /* Only written when actually changed, so an unchanged username
+         cannot trip the uniqueness check against itself. */
+      var patch = {};
+      if (newName && newName !== (had && had.name)) patch.name = newName;
+      if (newUser && newUser !== (had && had.user)) patch.username = newUser;
+      if (!Object.keys(patch).length) return null;
+      return SB.from("shelves").update(patch).eq("user_id", uid).then(function(res){
+        if (res.error) return Promise.reject(res.error);
+        return refresh();
+      });
+    }).then(function(){
       cardDirty = false;
       if (save) save.disabled = false;
-      if (msg) msg.textContent = "Saved. It is on your profile.";
+      if (msg) msg.textContent = "Saved.";
       fillCard();
+      var box = $("editbox");
+      if (box && box.open) setTimeout(function(){ box.close(); }, 450);
     }, function(err){
       if (save) save.disabled = false;
       if (msg) msg.textContent = failMsg(err);
@@ -1482,6 +1435,112 @@
     row.appendChild(b);
   }
 
+  /* ==================================================================
+     The account menu, and the three dialogs
+     ================================================================== */
+
+  function closeNavMenu(){
+    var pop = $("navmenu"), btn = $("navmebtn");
+    if (pop) pop.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+  function toggleNavMenu(){
+    var pop = $("navmenu"), btn = $("navmebtn");
+    if (!pop || !btn) return;
+    var open = pop.hidden;
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) { var first = pop.querySelector("a,button"); if (first) first.focus(); }
+  }
+
+  /* A dialog that can be closed the three ways people try: the close
+     button, Escape, and clicking the backdrop. showModal() gives us
+     Escape for free; the other two are wired here. */
+  function wireBox(boxId, closeId){
+    var box = $(boxId);
+    if (!box) return;
+    var btn = $(closeId);
+    if (btn) btn.addEventListener("click", function(){ box.close(); });
+    box.addEventListener("click", function(e){
+      /* A click on the dialog element itself is a click on the
+         backdrop: its children cover everything inside it. */
+      if (e.target === box) box.close();
+    });
+  }
+
+  /* ---------- the two lists of people ---------- */
+
+  function openPeople(which){
+    var box = $("peoplebox");
+    if (!box || !box.showModal || !mine) return;
+    var ids = which === "following"
+      ? Object.keys(following)
+      : (followedBy[uid] || []).slice();
+
+    $("peopletitle").textContent = which === "following" ? "Who you follow" : "Your followers";
+    var ul = $("peoplelist"), empty = $("peopleempty");
+    ul.textContent = "";
+    empty.hidden = ids.length > 0;
+    empty.textContent = which === "following"
+      ? "Nobody yet. There is a follow button under every review."
+      : "Nobody yet.";
+
+    ids.forEach(function(id){
+      var row = null;
+      rows.forEach(function(r){ if (r.id === id) row = r; });
+      var li = document.createElement("li");
+
+      var nm = document.createElement("span");
+      nm.className = "t";
+      var link = memberLink(row && row.b, row ? signature(row.b) : "A reader");
+      /* The dialog has to shut, or the profile opens behind it. */
+      link.addEventListener("click", function(){ box.close(); });
+      nm.appendChild(link);
+      li.appendChild(nm);
+
+      var n = row ? (row.b.items || []).length : 0;
+      var m = document.createElement("span");
+      m.className = "m";
+      m.textContent = n === 1 ? "1 review" : n + " reviews";
+      li.appendChild(m);
+
+      /* Unfollowing from the list it belongs to. Only on the list of
+         people you follow -- your followers are not yours to remove. */
+      if (which === "following" && uid) {
+        var off = document.createElement("button");
+        off.type = "button";
+        off.className = "shelfoff";
+        off.textContent = "unfollow";
+        off.setAttribute("aria-label", "Unfollow " + (row ? signature(row.b) : "this reader"));
+        off.addEventListener("click", function(){
+          off.disabled = true;
+          setFollow(id, false).then(function(){ openPeople(which); });
+        });
+        li.appendChild(off);
+      }
+      ul.appendChild(li);
+    });
+    box.showModal();
+    $("peopleclose").focus();
+  }
+
+  /* ---------- edit profile ---------- */
+
+  function openEdit(){
+    var box = $("editbox");
+    if (!box || !box.showModal || !mine) return;
+    closeNavMenu();
+    if (location.hash !== "#me") location.hash = "#me";
+    cardDirty = false;
+    fillCard();
+    if ($("cardname"))     $("cardname").value     = mine.b.name || "";
+    if ($("cardusername")) $("cardusername").value = mine.b.user || "";
+    if ($("cardemail"))    $("cardemail").textContent = (user && user.email) || "";
+    if ($("cardmsg"))      $("cardmsg").textContent = "";
+    box.showModal();
+    var f = $("cardname"); if (f) f.focus();
+  }
+
   function whoFromHash(){
     var h = (location.hash || "").replace(/^#/, "");
     if (h.indexOf("u/") !== 0) return null;
@@ -1558,7 +1617,6 @@
     paintBadges("ubadges", r.id);
     paintCard($("ucard"), r.b, r.id);
     paintTaste(r);
-    paintFollowers("ufans", "ufanscount", "ufanswrap", r.id);
 
     /* ---------- follow, or the way back to your own shelf ---------- */
     var row = $("urow");
@@ -1656,17 +1714,14 @@
     if (!guest || !body) return;                 /* page not on this build */
 
     /* "join" until you are a member, then your face. Which of the two is
-       shown follows the SESSION, not the shelf: somebody signed in who
-       has not opened a shelf yet is still signed in, and offering them
-       "join" would invite a second account. That distinction is the one
-       thing kept from the two-button version of this nav. */
+       shown follows the SESSION, not the shelf. */
     var inNav = !!uid;
     var navJoin = $("navjoin"), navMe = $("navme");
     if (navJoin) navJoin.hidden = inNav;
     if (navMe)   navMe.hidden   = !inNav;
+    if (!inNav) closeNavMenu();
 
     var signedIn = !!(uid && mine);
-
     guest.hidden = signedIn;
     body.hidden  = !signedIn;
     if (!signedIn) return;
@@ -1674,42 +1729,76 @@
     var name = mine.b.name || "You";
     var items = mine.b.items || [];
 
-    $("pname").textContent  = name;
-    $("pemail").textContent = (user && user.email) || "";
-    $("pav").textContent    = name.trim().charAt(0).toUpperCase() || "?";
+    /* ---- 1. the header ---- */
+    $("pname").textContent   = name;
+    $("phandle").textContent = mine.b.user ? "@" + mine.b.user : "";
+    $("pav").textContent     = name.trim().charAt(0).toUpperCase() || "?";
 
     var joined = mine.b.joined ? new Date(mine.b.joined) : null;
-    /* Your own line says the same things a visitor would read, with
-       your followers on the front, so you can see what the card looks
-       like from outside without signing out. */
-    $("pjoined").textContent = [
-      joined ? "Member since " + joined.toLocaleDateString(undefined,
-                 { year:"numeric", month:"long", day:"numeric" })
-             : ""
-    ].concat(statsFor(mine.b, uid)).filter(Boolean).join(" \u00b7 ");
+    $("pjoined").textContent = joined
+      ? "Member since " + joined.toLocaleDateString(undefined,
+          { year:"numeric", month:"long", day:"numeric" })
+      : "";
 
+    paintBadges("pbadges", uid);
+    paintCard($("pcard"), mine.b, uid, true);   /* true: books shown separately */
+    paintStatline();
+    fillCard();
+
+    /* ---- 2. the two books, on their own ---- */
+    var two = $("ptwobooks"), box = $("pbooks");
+    if (two && box) {
+      box.textContent = "";
+      if (mine.b.reading) box.appendChild(cardBook("Reading now", mine.b.reading));
+      if (mine.b.starter) box.appendChild(cardBook("The book that made me a reader", mine.b.starter));
+      two.hidden = !(mine.b.reading || mine.b.starter);
+    }
+
+    /* ---- 3. the shelf ---- */
     $("pcount").textContent = items.length === 0 ? ""
       : items.length + (items.length === 1 ? " review" : " reviews");
-    $("pempty").hidden = items.length > 0;
-
-    /* Your card as everybody else sees it, then the form that changes
-       it. Seeing the result above the controls is the point: the
-       public profile is the thing being edited. */
-    paintBadges("pbadges", uid);
-    paintCard($("pcard"), mine.b, uid);
-    fillCard();
-    paintFollowers("pfans", "pfanscount", "pfanswrap", uid);
-
-    paintFollowing();
-    paintRecsOf(uid, "precs", "preccount", "precempty", null);
-    $("prechead").textContent = recsHeading(mine.b, true);
-
-    /* The shelf is a grid of jackets now, under three tabs, painted by
-       paintShelfTabs(). The list of article cards that used to live
-       here is gone with it: the same reviews are in the Reviewed tab,
-       and pressing one opens the review rather than printing it. */
+    $("pempty").hidden = true;
     paintShelfTabs();
+
+    /* ---- 4. from people you follow ---- */
+    paintFeed(uid);
   }
+
+  /* One line: reviews, recs, following, followers. The last two are
+     buttons because they open the lists; the first two are text because
+     there is nothing behind them. */
+  function paintStatline(){
+    var el = $("pstats");
+    if (!el || !mine) return;
+    el.textContent = "";
+    var items = mine.b.items || [];
+    var recs = recRows.filter(function(r){ return r.user_id === uid; }).length;
+    var fing = Object.keys(following).length;
+    var fans = (followedBy[uid] || []).length;
+
+    function text(n, one, many){
+      var sp = document.createElement("span");
+      sp.textContent = n + " " + (n === 1 ? one : many);
+      return sp;
+    }
+    function link(n, one, many, which){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "statlink";
+      b.textContent = n + " " + (n === 1 ? one : many);
+      b.addEventListener("click", function(){ openPeople(which); });
+      return b;
+    }
+    var parts = [ text(items.length, "review", "reviews"),
+                  text(recs, "rec", "recs"),
+                  link(fing, "following", "following", "following"),
+                  link(fans, "follower", "followers", "followers") ];
+    parts.forEach(function(n, i){
+      if (i) el.appendChild(document.createTextNode(" \u00b7 "));
+      el.appendChild(n);
+    });
+  }
+
 
   /* ---------- shelf state ---------- */
   function showOnly(el){
@@ -2032,7 +2121,9 @@
      zero, and a wall painted while Reviews was not on screen would
      decide that nothing was cut. Which is exactly what happened. */
   function markCut(){
-    [].forEach.call(document.querySelectorAll("#reviews article, #latest article"), function(card){
+    /* #pfeed joins the wall and the teaser: every place a review is
+       printed on a page rather than opened in the dialog. */
+    [].forEach.call(document.querySelectorAll("#reviews article, #latest article, #pfeed article"), function(card){
       var para = card.querySelector("p");
       if (!para || !card.offsetParent) return;        /* not on screen yet */
 
@@ -2597,13 +2688,8 @@
     fromHash();
   })();
 
-  var pSignOut = $("psignout");
-  if (pSignOut) pSignOut.addEventListener("click", function(){
-    SB.auth.signOut().then(function(){
-      editingName = false;
-      location.hash = "#home";
-    });
-  });
+  /* Signing out moved into the account menu on the nav, where it is
+     reachable from every page rather than only from the shelf. */
 
   /* Signing out lives on the shelf, which is where the nav icon leads.
      There is no sign out in the nav itself: the icon is a face, not a
@@ -3053,7 +3139,7 @@
         var x = document.createElement("button");
         x.type = "button";
         x.className = "xbtn";
-        x.textContent = "take it back";
+        x.textContent = "Remove";
         x.addEventListener("click", function(){ x.disabled = true; unrecommend(r.id); });
         li.appendChild(x);
       } else {
@@ -3429,4 +3515,31 @@
   /* The tabs are wired once, against markup that is in the page from
      the start -- it does not wait for a session, so neither does this. */
   wireShelfTabs();
+
+  /* ---------- the account menu and the dialogs ---------- */
+  wireBox("editbox", "editclose");
+  wireBox("peoplebox", "peopleclose");
+
+  if ($("navmebtn")) $("navmebtn").addEventListener("click", function(e){
+    e.preventDefault(); e.stopPropagation(); toggleNavMenu();
+  });
+  if ($("navpopshelf")) $("navpopshelf").addEventListener("click", closeNavMenu);
+  if ($("navpopedit"))  $("navpopedit").addEventListener("click", openEdit);
+  if ($("navpopout"))   $("navpopout").addEventListener("click", function(){
+    closeNavMenu();
+    SB.auth.signOut().then(function(){ editingName = false; location.hash = "#home"; });
+  });
+  if ($("pedit")) $("pedit").addEventListener("click", openEdit);
+
+  /* A menu that only shuts by pressing the button again is a menu people
+     leave open. Anywhere else, and Escape, closes it. */
+  document.addEventListener("click", function(e){
+    var pop = $("navmenu");
+    if (!pop || pop.hidden) return;
+    if (e.target.closest && e.target.closest("#navme")) return;
+    closeNavMenu();
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape") closeNavMenu();
+  });
 })();

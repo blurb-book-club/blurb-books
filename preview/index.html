@@ -19,14 +19,25 @@
       <!-- Swapped for the one above the moment somebody signs in: "join" is
            meaningless to a member, and a face is the thing people look for.
            The icon leads to the shelf, which is where signing out lives. -->
-      <li id="navme" hidden><a class="meicon" href="#me" data-nav="me"
-             aria-label="Your shelf" title="Your shelf">
-        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false">
-          <circle cx="12" cy="8.4" r="3.8" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M4.8 19.8c.9-3.6 3.8-5.6 7.2-5.6s6.3 2 7.2 5.6"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-      </a></li>
+      <li id="navme" class="navmenu" hidden>
+        <!-- A button, not a link, because it opens a menu. The shelf is
+             the first thing in that menu, so the old behaviour is one
+             press further in rather than gone. -->
+        <button class="meicon" type="button" id="navmebtn" data-nav="me"
+                aria-label="Your account" title="Your account"
+                aria-haspopup="true" aria-expanded="false" aria-controls="navmenu">
+          <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="8.4" r="3.8" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M4.8 19.8c.9-3.6 3.8-5.6 7.2-5.6s6.3 2 7.2 5.6"
+                  fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="navpop" id="navmenu" role="menu" hidden>
+          <a role="menuitem" href="#me" id="navpopshelf">Your shelf</a>
+          <button role="menuitem" type="button" id="navpopedit">Edit profile</button>
+          <button role="menuitem" type="button" id="navpopout">Sign out</button>
+        </div>
+      </li>
     </ul>
   </div>
 </nav>
@@ -618,12 +629,7 @@
 
 
 <main id="p-me" class="page" data-page="me" hidden>
-  <div class="wrap stack" style="gap:30px">
-
-    <div class="stack" style="gap:10px">
-      <h1 class="h1">Your shelf</h1>
-      <p class="lede" id="meintro">Your account details, and all your book reviews and recommendations.</p>
-    </div>
+  <div class="wrap stack" style="gap:26px">
 
     <div id="meguest" class="card minw stack" hidden>
       <p>You&rsquo;re not signed in, so there&rsquo;s no shelf to show yet.</p>
@@ -631,149 +637,47 @@
     </div>
 
     <div id="mebody" class="stack" style="gap:26px" hidden>
+
+      <!-- ============ 1. HEADER: who you are, in one card ============
+           Everything that answers "who is this" and nothing that does
+           not. The form that changes it lives in a dialog, because
+           editing is something you do occasionally and reading is what
+           the page is for. -->
       <section class="card minw stack" style="gap:16px">
         <div class="whoami">
           <span class="avatar" id="pav" aria-hidden="true"></span>
           <div class="stack" style="gap:3px">
             <strong id="pname" style="font-size:1.25rem"></strong>
-            <div class="byline"><span class="muted" id="pemail"></span></div>
+            <div class="byline"><span class="muted" id="phandle"></span></div>
             <div class="byline"><span class="muted" id="pjoined"></span></div>
           </div>
         </div>
 
-        <!-- Inside the identity card rather than a section of its own.
-             What somebody pushes is part of who they are here, and the
-             heading carries their name so it reads as theirs. -->
-        <div class="stack" style="gap:10px;padding-top:4px">
-          <div class="row" style="justify-content:space-between">
-            <h2 class="h2" style="font-size:1.5rem" id="prechead">Your Recs</h2>
-            <span class="muted" id="preccount"></span>
-          </div>
-          <ul id="precs" class="shelf"></ul>
-          <p class="muted" id="precempty" hidden>
-            Nothing yet. <a href="#recs">Our Recs</a> is where you push one.
-          </p>
-        </div>
-
         <div class="clubbadges" id="pbadges" hidden></div>
-
         <div class="readercard" id="pcard" hidden></div>
+
+        <!-- One line. following and followers are buttons because they
+             open the lists; the other two are plain text because there
+             is nothing behind them. -->
+        <p class="statline" id="pstats"></p>
 
         <div class="row">
           <a class="btn" href="#blurb">Write a review</a>
-          <button class="btn ghost" id="psignout" type="button">Sign out</button>
+          <button class="btn ghost" id="pedit" type="button">Edit profile</button>
         </div>
       </section>
 
-      <!-- ===============================================================
-           The reader card, editable
-
-           Everything here is optional and saved together by one button.
-           One button rather than five is deliberate: five separate saves
-           is five chances to half-finish, and this is one thought about
-           yourself, not five settings.
-           =============================================================== -->
-      <section class="card minw stack" style="gap:18px" id="cardedit">
-        <div class="stack" style="gap:6px">
-          <h2 class="h2" style="font-size:1.6rem">Your reader card</h2>
-          <p class="note" style="margin:0">
-            All optional, and all visible on your public profile. Anything you
-            leave empty simply doesn&rsquo;t show.
-          </p>
-        </div>
-
-        <div class="stack" style="gap:6px">
-          <label class="flabel" for="cardbio">A short bio</label>
-          <textarea class="field" id="cardbio" rows="2" maxlength="140"
-                    placeholder="What you read, in a sentence."></textarea>
-          <span class="note" id="cardbiocount" style="margin:0" aria-live="polite"></span>
-        </div>
-
-        <div class="stack" style="gap:8px">
-          <span class="flabel" id="cardgenreslabel">Genres you read</span>
-          <div class="chips pick" id="cardgenres" role="group"
-               aria-labelledby="cardgenreslabel"></div>
-        </div>
-
-        <div class="stack" style="gap:8px">
-          <label class="flabel" for="cardauthorin">Favourite authors</label>
-          <div class="row" style="gap:8px">
-            <input class="field" id="cardauthorin" type="text" maxlength="80"
-                   placeholder="One at a time" style="flex:1 1 180px">
-            <button class="btn ghost" type="button" id="cardauthoradd">Add</button>
-          </div>
-          <div class="chips" id="cardauthorlist"></div>
-          <span class="note" id="cardauthornote" style="margin:0"></span>
-        </div>
-
-        <div class="stack" style="gap:8px">
-          <span class="flabel">Reading now</span>
-          <div class="twoup">
-            <input class="field" id="cardreadt" type="text" maxlength="120" placeholder="Title"
-                   aria-label="Title of the book you are reading now">
-            <input class="field" id="cardreada" type="text" maxlength="80" placeholder="Author"
-                   aria-label="Author of the book you are reading now">
-          </div>
-        </div>
-
-        <div class="stack" style="gap:8px">
-          <span class="flabel">The book that made you a reader</span>
-          <div class="twoup">
-            <input class="field" id="cardstartt" type="text" maxlength="120" placeholder="Title"
-                   aria-label="Title of the book that made you a reader">
-            <input class="field" id="cardstarta" type="text" maxlength="80" placeholder="Author"
-                   aria-label="Author of the book that made you a reader">
-          </div>
-        </div>
-
-        <div class="row">
-          <button class="btn" type="button" id="cardsave">Save your card</button>
-          <span class="note" id="cardmsg" style="margin:0" aria-live="polite"></span>
-        </div>
+      <!-- ============ 2. THE TWO BOOKS ============ -->
+      <section class="stack" style="gap:16px" id="ptwobooks" hidden>
+        <div class="cardbooks" id="pbooks"></div>
       </section>
 
-      <section class="stack" style="gap:16px">
-        <div class="row" style="justify-content:space-between">
-          <h2 class="h2" style="font-size:1.6rem">Who you follow</h2>
-          <span class="muted" id="pfolcount"></span>
-        </div>
-        <ul id="pfollowing" class="shelf"></ul>
-        <p class="muted" id="pfolempty" hidden>
-          Nobody yet. On <a href="#blurb">Beyond the Blurb</a> there&rsquo;s a
-          <strong>follow</strong> button under every review &mdash; press it and that
-          reader&rsquo;s books start showing up here.
-        </p>
-      </section>
-
-      <section class="stack" style="gap:16px" id="pfanswrap" hidden>
-        <div class="row" style="justify-content:space-between">
-          <h2 class="h2" style="font-size:1.6rem">Your followers</h2>
-          <span class="muted" id="pfanscount"></span>
-        </div>
-        <ul id="pfans" class="shelf"></ul>
-      </section>
-
-      <section class="stack" style="gap:16px" id="pfeedwrap" hidden>
-        <div class="row" style="justify-content:space-between">
-          <h2 class="h2" style="font-size:1.6rem">Their reviews</h2>
-          <span class="muted" id="pfeedcount"></span>
-        </div>
-        <div id="pfeed" class="stack" style="gap:16px"></div>
-        <p class="muted" id="pfeedempty" hidden>
-          Nothing from them yet. The moment one of them shelves a book it turns up here.
-        </p>
-      </section>
-
+      <!-- ============ 3. YOUR SHELF: the main content ============ -->
       <section class="stack" style="gap:16px">
         <div class="row" style="justify-content:space-between">
           <h2 class="h2" style="font-size:1.6rem">Your shelf</h2>
           <span class="muted" id="pcount"></span>
         </div>
-        <!-- Three shelves, one at a time. role=tablist so the arrow keys
-             work and a screen reader announces "tab 2 of 3"; the panel
-             below is a single container that gets repainted rather than
-             three panels that get hidden, because only one is ever
-             wanted and three would be three times the covers to load. -->
         <div class="shelftabs" role="tablist" aria-label="Your shelf">
           <button class="shelftab" type="button" role="tab" id="ptab-reviewed"
                   data-tab="reviewed" aria-selected="true"
@@ -785,11 +689,17 @@
                   data-tab="want" aria-selected="false" tabindex="-1"
                   aria-controls="pgrid">Want to read</button>
         </div>
-        <div class="covergrid" id="pgrid" role="tabpanel"
-             aria-labelledby="ptab-reviewed"></div>
-        <p class="muted" id="pempty" hidden>
-          Nothing on it yet. <a href="#blurb">Beyond the Blurb</a> is where you add the first one.
-        </p>
+        <div class="covergrid" id="pgrid" role="tabpanel" aria-labelledby="ptab-reviewed"></div>
+        <p class="muted" id="pempty" hidden></p>
+      </section>
+
+      <!-- ============ 4. FROM PEOPLE YOU FOLLOW ============ -->
+      <section class="stack" style="gap:16px" id="pfeedwrap" hidden>
+        <div class="row" style="justify-content:space-between">
+          <h2 class="h2" style="font-size:1.6rem">From people you follow</h2>
+          <a class="seeall" href="#reviews" id="pfeedall">See all</a>
+        </div>
+        <div id="pfeed" class="stack" style="gap:14px"></div>
       </section>
 
     </div>
@@ -821,6 +731,100 @@
      a div pretending to be one: it closes on Escape, it traps focus
      and it sits above everything without a z-index argument, all of
      which would otherwise be hand-written and half-right. -->
+<!-- Edit profile. Everything that changes who you are, in one place,
+     behind one Save. It is a dialog and not a page because editing is
+     occasional and the shelf is what the page is for. -->
+<dialog id="editbox" aria-labelledby="edittitle">
+  <div class="readtop">
+    <h2 class="h3" id="edittitle">Edit profile</h2>
+    <button class="xbtn" id="editclose" type="button" aria-label="Close">close</button>
+  </div>
+  <div id="editbody" class="stack" style="gap:18px">
+
+    <div class="stack" style="gap:6px">
+      <label for="cardname" class="flabel">Name</label>
+      <input class="field" id="cardname" maxlength="40" autocomplete="off">
+    </div>
+
+    <div class="stack" style="gap:6px">
+      <label for="cardusername" class="flabel">Username</label>
+      <input class="field" id="cardusername" maxlength="20" autocomplete="username"
+             autocapitalize="none" spellcheck="false">
+      <span class="muted" style="font-size:.84rem">What the club sees on your reviews. Letters, numbers and _</span>
+    </div>
+
+    <div class="stack" style="gap:6px">
+      <label for="cardbio" class="flabel">A short bio</label>
+      <textarea class="field" id="cardbio" rows="2" maxlength="140"
+                placeholder="What you read, in a sentence."></textarea>
+      <span class="note" id="cardbiocount" style="margin:0" aria-live="polite"></span>
+    </div>
+
+    <div class="stack" style="gap:8px">
+      <span class="flabel" id="cardgenreslabel">Genres you read</span>
+      <div class="chips pick" id="cardgenres" role="group" aria-labelledby="cardgenreslabel"></div>
+    </div>
+
+    <div class="stack" style="gap:8px">
+      <label for="cardauthorin" class="flabel">Favourite authors</label>
+      <div class="row" style="gap:8px">
+        <input class="field" id="cardauthorin" type="text" maxlength="80"
+               placeholder="One at a time" style="flex:1 1 180px">
+        <button class="btn ghost small" type="button" id="cardauthoradd">Add</button>
+      </div>
+      <div class="chips" id="cardauthorlist"></div>
+      <span class="note" id="cardauthornote" style="margin:0"></span>
+    </div>
+
+    <div class="stack" style="gap:8px">
+      <span class="flabel">Reading now</span>
+      <div class="twoup">
+        <input class="field" id="cardreadt" type="text" maxlength="120" placeholder="Title"
+               aria-label="Title of the book you are reading now">
+        <input class="field" id="cardreada" type="text" maxlength="80" placeholder="Author"
+               aria-label="Author of the book you are reading now">
+      </div>
+    </div>
+
+    <div class="stack" style="gap:8px">
+      <span class="flabel">The book that made you a reader</span>
+      <div class="twoup">
+        <input class="field" id="cardstartt" type="text" maxlength="120" placeholder="Title"
+               aria-label="Title of the book that made you a reader">
+        <input class="field" id="cardstarta" type="text" maxlength="80" placeholder="Author"
+               aria-label="Author of the book that made you a reader">
+      </div>
+    </div>
+
+    <!-- Account. Read-only: the address you signed up with is not
+         something this form can change, and pretending otherwise would
+         be worse than saying so. -->
+    <div class="stack" style="gap:4px;padding-top:4px;border-top:2.5px dashed var(--rule)">
+      <span class="flabel">Account</span>
+      <span class="muted" id="cardemail" style="font-size:.9rem"></span>
+    </div>
+
+    <div class="row">
+      <button class="btn" type="button" id="cardsave">Save</button>
+      <span class="note" id="cardmsg" style="margin:0" aria-live="polite"></span>
+    </div>
+  </div>
+</dialog>
+
+<!-- The two lists, opened from the counts rather than printed on the
+     page. Both use one dialog: only one can be open at a time and the
+     contents are the same shape. -->
+<dialog id="peoplebox" aria-labelledby="peopletitle">
+  <div class="readtop">
+    <h2 class="h3" id="peopletitle"></h2>
+    <button class="xbtn" id="peopleclose" type="button" aria-label="Close">close</button>
+  </div>
+  <div id="peoplebody">
+    <ul id="peoplelist" class="shelf"></ul>
+    <p class="muted" id="peopleempty" hidden></p>
+  </div>
+</dialog>
+
 <dialog id="readbox" aria-labelledby="readtitle">
   <div class="readtop">
     <h2 class="h3" id="readtitle"></h2>

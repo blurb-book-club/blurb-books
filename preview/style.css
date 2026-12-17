@@ -613,3 +613,44 @@ button.chip:disabled{cursor:default;opacity:.55}
    the short-label buttons that sit inside cards and lists: they get a
    single line, always. */
 .btn.small{padding:7px 15px;font-size:.76rem;white-space:nowrap}
+
+/* ---------- profile header, tidied ---------- */
+
+/* One line of facts. The two that open a list look like links because
+   they behave like links; the two that do not, do not. */
+.statline{margin:0;font-size:.95rem;color:var(--muted);line-height:1.6}
+.statlink{font:inherit;font-weight:800;color:var(--ink);background:none;border:0;
+  padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.statlink:hover{color:var(--ink-deep)}
+.statlink:focus-visible{outline:3px solid var(--ink-deep);outline-offset:2px;border-radius:3px}
+
+.seeall{font-weight:800;font-size:.88rem;text-underline-offset:4px;white-space:nowrap}
+
+/* The feed: the same card, quieter, and always clamped to three lines.
+   Clicking it opens the review the way the wall does. */
+.feedcard{padding:20px;cursor:pointer}
+.feedcard p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden}
+.feedcard .h3{font-size:1.05rem}
+
+/* The account menu hanging off the nav icon. */
+.navmenu{position:relative}
+.navpop{position:absolute;right:0;top:calc(100% + 8px);z-index:60;
+  display:flex;flex-direction:column;min-width:168px;
+  background:var(--card);border:2.5px solid var(--ink);border-radius:12px;
+  box-shadow:4px 5px 0 var(--shadow);overflow:hidden}
+.navpop a,.navpop button{font:inherit;font-weight:800;font-size:.86rem;text-align:left;
+  padding:11px 15px;background:none;border:0;color:var(--ink);cursor:pointer;
+  text-decoration:none;white-space:nowrap}
+.navpop a:hover,.navpop button:hover{background:var(--ink-soft);color:var(--ink-deep)}
+.navpop a:focus-visible,.navpop button:focus-visible{outline:3px solid var(--ink-deep);
+  outline-offset:-3px}
+
+/* The edit dialog is a form, so it gets room to breathe and a sensible
+   maximum: a 900px-wide text field is harder to read, not easier. */
+#editbox{max-width:min(560px,94vw)}
+#editbox #editbody{padding:18px 20px 22px;overflow:auto;
+  max-height:calc(min(86vh,820px) - 70px)}
+#peoplebox{max-width:min(440px,94vw)}
+#peoplebox #peoplebody{padding:14px 20px 20px}
+#peoplebox .shelf li{padding:12px 0}
