@@ -2262,7 +2262,12 @@
     joinMsg.textContent="Setting you up\u2026";
 
     var full=v.nm;
-    SB.auth.signUp({ email:v.em, password:v.pw, options:{ data:{ name:full, username:v.un } } })
+    /* email_ok rides along in the metadata because member_prefs cannot
+       be written without a session, and with email confirmation on there
+       is no session until they come back from their inbox. provision()
+       below is what turns this into a real row. */
+    SB.auth.signUp({ email:v.em, password:v.pw,
+                     options:{ data:{ name:full, username:v.un, email_ok:v.ok } } })
       .then(function(res){
         if(res.error) return Promise.reject({ auth:res.error });
         if(!res.data || !res.data.session){
@@ -2475,6 +2480,64 @@
     user     = (session && session.user) || null;
     uid      = user ? user.id : null;
     canWrite = !!user;
+  }
+
+  /* ---------- the shelf a confirmed member comes back to ----------
+
+     Signing up and arriving are two different moments once email
+     confirmation is on. The join form writes the shelf itself when
+     Supabase hands back a session on the spot; when it does not, the
+     browser that eventually carries the confirmation link has never
+     seen that form and holds none of its answers.
+
+     So the answers travel in the account's metadata, and this is where
+     they become rows. It runs on every sign-in and every page load,
+     finds a shelf already there nearly every time, and does nothing.
+
+     Deliberately tolerant: a member who cannot be provisioned still
+     gets a working signed-in site, minus a shelf, which is recoverable.
+     Throwing here would leave them staring at a dead page instead. */
+  var justProvisioned = null;
+
+  function provision(){
+    if (!SB || !uid || !user) return Promise.resolve();
+    var meta = user.user_metadata || {};
+    /* No username in the metadata means an account made before this
+       existed. Those already have shelves; there is nothing to make. */
+    if (!meta.username) return Promise.resolve();
+
+    return SB.from("shelves").select("user_id").eq("user_id", uid).limit(1)
+      .then(function(res){
+        if (res.error || (res.data && res.data.length)) return null;
+        return SB.from("shelves").insert({
+          user_id: uid,
+          name: meta.name || meta.username,
+          username: meta.username,
+          items: []
+        }).then(function(r2){
+          /* user_id is the primary key, so two tabs racing produces one
+             shelf and one harmless duplicate-key error, not two shelves. */
+          if (r2.error) return null;
+          var ok = !!meta.email_ok;
+          SB.from("member_prefs").upsert({
+            user_id: uid,
+            email_ok: ok,
+            email_ok_at: (ok ? new Date().toISOString() : null)
+          }, { onConflict:"user_id" }).then(null, function(){});
+          justProvisioned = { optedIn: ok };
+          return null;
+        }, function(){ return null; });
+      }, function(){ return null; });
+  }
+
+  /* The Phase 4 step, for the confirmed arrival as much as for the
+     member who never left. It waits for the refresh so that the page
+     behind the welcome step is their own shelf and not an empty one. */
+  function afterProvision(){
+    if (!justProvisioned) return;
+    var v = justProvisioned;
+    justProvisioned = null;
+    setTimeout(function(){ showWelcome(v.optedIn); }, 600);
   }
 
   function loadAdmin(){
@@ -3501,15 +3564,19 @@
   SB.auth.getSession().then(function(res){
     adopt(res && res.data ? res.data.session : null);
     return loadAdmin();
-  }).then(refresh, refresh).then(loadRecs, loadRecs)
+  }).then(provision, provision)
+    .then(refresh, refresh).then(loadRecs, loadRecs)
     .then(loadVotes, loadVotes).then(loadWant, loadWant)
-    .then(loadVoteHistory, loadVoteHistory).then(loadClubReads, loadClubReads);
+    .then(loadVoteHistory, loadVoteHistory).then(loadClubReads, loadClubReads)
+    .then(afterProvision, afterProvision);
 
   SB.auth.onAuthStateChange(function(evt, session){
     adopt(session);
-    loadAdmin().then(refresh, refresh).then(loadRecs, loadRecs)
+    loadAdmin().then(provision, provision)
+      .then(refresh, refresh).then(loadRecs, loadRecs)
       .then(loadVotes, loadVotes).then(loadWant, loadWant)
-      .then(loadVoteHistory, loadVoteHistory).then(loadClubReads, loadClubReads);
+      .then(loadVoteHistory, loadVoteHistory).then(loadClubReads, loadClubReads)
+      .then(afterProvision, afterProvision);
   });
 
   /* The tabs are wired once, against markup that is in the page from
