@@ -102,24 +102,13 @@ button.ghost{background:#fff;color:var(--ink)}
 button.ghost:hover:not(:disabled){background:var(--ink-soft);color:var(--ink-deep)}
 button.danger{background:#fff;border-color:var(--warn);color:var(--warn)}
 button.sm{padding:7px 14px;font-size:13.5px}
-
-/* ---------- audience choice ----------
-
-   The value is what the server is told, and the server picks the
-   footer's consent line from it -- so "waiting" and "custom" differ
-   only in that sentence, which is the sentence that has to be true. */
-
-var AUDIENCE_NAME = {
-  members: "the club",
-  waiting: "the waiting list",
-  custom:  "a pasted list",
-};
 .pick{display:block;border:1px solid var(--rule);border-radius:11px;padding:13px 15px;
       margin-bottom:9px;cursor:pointer}
 .pick:has(input:checked){border-color:var(--ink);background:var(--ink-soft)}
 .pick input{margin-right:9px}
 .pick b{font-weight:800;color:var(--ink-deep)}
 .pick .sub{margin:4px 0 0 25px;font-size:13px}
+.said{color:#1F7A4D;font-weight:700}
 
 /* ---------- numbers ---------- */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
@@ -199,6 +188,7 @@ iframe{width:100%;height:560px;border:1px solid var(--rule);border-radius:11px;b
 
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-view="write" aria-selected="true">Write an email</button>
+      <button class="tab" role="tab" data-view="emails" aria-selected="false">Emails</button>
       <button class="tab" role="tab" data-view="club" aria-selected="false">The club</button>
       <button class="tab" role="tab" data-view="sent" aria-selected="false">Already sent</button>
     </div>
@@ -296,6 +286,51 @@ You get a shelf. You put books on it and say what you honestly thought — three
     </section>
 
     <!-- ---------- CLUB ---------- -->
+    <!-- ---------- EMAILS ---------- -->
+    <section id="v-emails" hidden>
+      <div class="card">
+        <h2>Every email Blurb sends</h2>
+        <p class="sub">Three, and only one of them is sent from this console by a
+          person. The other two go out on their own, which is why their words live
+          here instead of in somebody’s drafts.</p>
+        <div id="camplist"><p class="empty"><span class="spin"></span>Reading…</p></div>
+      </div>
+
+      <div class="card" id="campedit" hidden>
+        <h2 id="campname">—</h2>
+        <p class="sub" id="campnote"></p>
+
+        <label for="tsubject">Subject</label>
+        <input id="tsubject" type="text" maxlength="140">
+
+        <div class="grid2">
+          <div>
+            <label for="tpreheader">Preview line</label>
+            <input id="tpreheader" type="text" maxlength="160">
+          </div>
+          <div>
+            <label for="tgreeting">Opening line</label>
+            <input id="tgreeting" type="text" maxlength="60">
+          </div>
+        </div>
+
+        <label for="tbody">Message</label>
+        <textarea id="tbody" rows="14"></textarea>
+        <p class="sub" id="camphint"></p>
+
+        <div class="row">
+          <button id="tsave">Save the words</button>
+          <button class="ghost" id="tpreview">See it</button>
+          <button class="ghost" id="tcopy" hidden>Copy the HTML for Supabase</button>
+          <span class="sub" id="tmsg"></span>
+        </div>
+
+        <iframe id="tframe" title="The email" sandbox="" hidden
+                style="width:100%;height:560px;border:1px solid var(--rule);
+                       border-radius:11px;background:#fff;margin-top:14px"></iframe>
+      </div>
+    </section>
+
     <section id="v-club" hidden>
       <div class="stats" id="clubstats"></div>
       <div class="card">
@@ -562,10 +597,165 @@ Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
       t.setAttribute("aria-selected", String(t === tab));
     });
-    ["write", "club", "sent"].forEach(function (v) {
+    ["write", "emails", "club", "sent"].forEach(function (v) {
       show($("v-" + v), v === tab.dataset.view);
     });
+    /* Read when it is opened rather than at sign-in: it is the only tab
+       most days that nobody looks at. */
+    if (tab.dataset.view === "emails" && !CAMPAIGNS) loadCampaigns();
   });
+});
+
+/* ---------- the emails that send themselves ----------
+
+   The console can only edit two of the three. "Blurb is live" is
+   written in the Write tab and sent once; it has no saved words
+   because there is nothing to reuse. The confirmation email is
+   Supabase’s -- written here so it looks like Blurb, then carried
+   across by hand, because only Supabase can make the link in it. */
+
+var CAMPAIGNS = null, CAMPKEY = null, WELCOME_WIRED = false;
+
+var SENT_BY = {
+  you:      { label: "you, by hand",      cls: "" },
+  automatic:{ label: "Blurb, on its own", cls: "ok" },
+  supabase: { label: "Supabase",          cls: "" },
+};
+
+async function loadCampaigns() {
+  $("camplist").innerHTML = '<p class="empty"><span class="spin"></span>Reading\u2026</p>';
+  try {
+    var r = await call("admin-templates");
+    CAMPAIGNS = r.campaigns || [];
+    WELCOME_WIRED = !!r.welcomeWired;
+  } catch (err) {
+    CAMPAIGNS = null;
+    $("camplist").innerHTML = '<p class="empty">' + esc(err.message) + "</p>";
+    return;
+  }
+  paintCampaigns();
+}
+
+/* What each one's state actually is, in a sentence rather than a
+   green dot. "Ready" on a thing that cannot send would be a lie. */
+function campState(c) {
+  if (!c.editable) return { text: "written and sent in the Write tab", cls: "" };
+  if (!c.template) return { text: "no words saved yet", cls: "no" };
+  if (c.key === "confirm") return { text: "paste it into Supabase to use it", cls: "" };
+  if (ME && ME.sending === false) return { text: "written, but sending is off", cls: "no" };
+  if (!WELCOME_WIRED) return { text: "written, but WELCOME_SECRET is not set", cls: "no" };
+  return { text: "live \u2014 goes out when somebody joins", cls: "ok" };
+}
+
+function paintCampaigns() {
+  $("camplist").innerHTML = CAMPAIGNS.map(function (c) {
+    var by = SENT_BY[c.sentBy] || SENT_BY.you;
+    var st = campState(c);
+    return '<div class="pick" style="cursor:' + (c.editable ? "pointer" : "default") + '"' +
+      (c.editable ? ' data-camp="' + esc(c.key) + '"' : "") + ">" +
+      "<b>" + esc(c.name) + "</b>" +
+      '<div class="sub">' + esc(c.when) + " \u00b7 sent by " + esc(by.label) + "</div>" +
+      '<div class="sub">' + esc(c.note) + "</div>" +
+      '<div style="margin-top:7px"><span class="chip ' + st.cls + '">' +
+        esc(st.text) + "</span>" +
+      (c.editable ? ' <span class="sub">\u2014 click to write it</span>' : "") +
+      "</div></div>";
+  }).join("");
+
+  Array.prototype.forEach.call($("camplist").querySelectorAll("[data-camp]"), function (el) {
+    el.addEventListener("click", function () { openCampaign(el.dataset.camp); });
+  });
+}
+
+function openCampaign(key) {
+  var c = CAMPAIGNS.filter(function (x) { return x.key === key; })[0];
+  if (!c) return;
+  CAMPKEY = key;
+  var t = c.template || {};
+  $("campname").textContent = c.name;
+  $("campnote").textContent = c.note;
+  $("tsubject").value   = t.subject   || "";
+  $("tpreheader").value = t.preheader || "";
+  $("tgreeting").value  = t.greeting  || "Hello,";
+  $("tbody").value      = t.body      || "";
+  $("camphint").innerHTML = key === "confirm"
+    ? "Keep <code>{{ .ConfirmationURL }}</code> exactly as it is \u2014 it is where "
+      + "Supabase puts the link, and the email does nothing without it."
+    : "Blank line between paragraphs. <code>## </code> starts a heading. "
+      + "<code>[Button](https://\u2026)</code> on its own line makes the button. "
+      + "<code>{{name}}</code> becomes their name.";
+  show($("tcopy"), key === "confirm");
+  show($("tframe"), false);
+  $("tmsg").textContent = "";
+  show($("campedit"), true);
+  $("campedit").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function campDraft() {
+  return {
+    key: CAMPKEY,
+    audience: CAMPKEY,            /* picks the footer\u2019s consent line */
+    subject: $("tsubject").value,
+    preheader: $("tpreheader").value,
+    greeting: $("tgreeting").value,
+    body: $("tbody").value,
+  };
+}
+
+/* The preview function needs no sign-in and reaches no data, so it is
+   the same one the /email page uses -- and the same buildEmail() the
+   real send uses, which is the only reason a preview is worth having. */
+async function campHtml() {
+  var res = await fetch("/.netlify/functions/email-preview", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(campDraft()),
+  });
+  var data = await res.json();
+  if (!data.html) throw new Error(data.error || "no email came back");
+  return data.html;
+}
+
+$("tpreview").addEventListener("click", async function () {
+  $("tmsg").textContent = "drawing\u2026";
+  try {
+    $("tframe").srcdoc = await campHtml();
+    show($("tframe"), true);
+    $("tmsg").textContent = "";
+  } catch (err) { $("tmsg").textContent = err.message; }
+});
+
+$("tcopy").addEventListener("click", async function () {
+  $("tmsg").textContent = "building it\u2026";
+  try {
+    var html = await campHtml();
+    await navigator.clipboard.writeText(html);
+    $("tmsg").innerHTML = '<span class="said">Copied. Supabase \u2192 Authentication \u2192 ' +
+      'Email Templates \u2192 Confirm signup, and paste it over what is there.</span>';
+  } catch (err) {
+    $("tmsg").textContent = "Could not copy it: " + err.message;
+  }
+});
+
+$("tsave").addEventListener("click", async function () {
+  var d = campDraft();
+  if (!d.subject.trim() || !d.body.trim()) {
+    $("tmsg").textContent = "It needs a subject and something in it.";
+    return;
+  }
+  $("tsave").disabled = true;
+  $("tmsg").textContent = "Saving\u2026";
+  try {
+    await call("admin-templates", { body: d });
+    $("tmsg").innerHTML = '<span class="said">Saved.' +
+      (CAMPKEY === "welcome" ? " Everyone who joins from now on gets these words." : "") +
+      "</span>";
+    CAMPAIGNS = null;
+    await loadCampaigns();
+  } catch (err) {
+    $("tmsg").textContent = err.message;
+  }
+  $("tsave").disabled = false;
 });
 
 /* ---------- the club ---------- */
@@ -682,6 +872,14 @@ $("sentlist").addEventListener("click", function (e) {
 });
 
 /* ---------- writing ---------- */
+
+/* What each audience is called in the history tab. One place, so a
+   fourth one is a line here rather than a conditional in three. */
+var AUDIENCE_NAME = {
+  members: "the club",
+  waiting: "the waiting list",
+  custom:  "a pasted list",
+};
 
 function audience() {
   var picked = document.querySelector('input[name="aud"]:checked');

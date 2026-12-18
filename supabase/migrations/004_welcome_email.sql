@@ -147,6 +147,38 @@ on conflict (key) do nothing;
 
 
 -- ------------------------------------------------------------
+-- The confirmation email.
+--
+-- This one is NOT sent by Blurb. Supabase sends it, because only
+-- Supabase can mint the link inside it, and that link is the entire
+-- point of the email. Nothing in netlify/functions will ever send
+-- this row.
+--
+-- It lives here anyway so that the words are written in the same
+-- place as every other Blurb email instead of in a dashboard
+-- somebody has to remember exists. The console renders it with the
+-- same buildEmail() as the rest, and hands back HTML to paste into
+-- Supabase -> Authentication -> Email Templates -> Confirm signup.
+--
+-- {{ .ConfirmationURL }} is Supabase's placeholder, not Blurb's. It
+-- must survive into the HTML exactly as written or the link in the
+-- email goes nowhere.
+-- ------------------------------------------------------------
+insert into public.email_templates (key, subject, preheader, greeting, body)
+values (
+  'confirm',
+  'Confirm your email address',
+  'One link and your shelf is ready.',
+  'Hello,',
+  'Nearly there. Press the button and your Blurb account is yours.' || E'\n\n'
+  || '[Confirm your email]({{ .ConfirmationURL }})' || E'\n\n'
+  || 'If you did not try to join Blurb, you can ignore this — nothing was '
+  || 'created and nobody has your address.'
+)
+on conflict (key) do nothing;
+
+
+-- ------------------------------------------------------------
 -- Checks. Nothing below changes data.
 --
 --   select key, subject, updated_at from public.email_templates;
