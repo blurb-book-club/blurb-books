@@ -32,6 +32,15 @@
   publish    = "."
   functions  = "netlify/functions"
 
+# The site lived at /preview while it was being built, and that address
+# was handed out -- in deploy previews, in messages, in browser history.
+# It now redirects rather than 404s, because a dead link to your own
+# homepage is the worst kind.
+[[redirects]]
+  from = "/preview/*"
+  to   = "/"
+  status = 301
+
 [functions]
   node_bundler = "esbuild"
 
