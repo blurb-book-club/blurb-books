@@ -322,6 +322,7 @@ You get a shelf. You put books on it and say what you honestly thought — three
           <button id="tsave">Save the words</button>
           <button class="ghost" id="tpreview">See it</button>
           <button class="ghost" id="tcopy" hidden>Copy the HTML for Supabase</button>
+          <button class="ghost" id="topen" hidden>Open it in the Write tab</button>
           <span class="sub" id="tmsg"></span>
         </div>
 
@@ -639,8 +640,9 @@ async function loadCampaigns() {
 /* What each one's state actually is, in a sentence rather than a
    green dot. "Ready" on a thing that cannot send would be a lie. */
 function campState(c) {
-  if (!c.editable) return { text: "written and sent in the Write tab", cls: "" };
   if (!c.template) return { text: "no words saved yet", cls: "no" };
+  /* Saved words are not a sent email. This one waits for a person. */
+  if (c.key === "live") return { text: "saved \u2014 send it from the Write tab", cls: "" };
   if (c.key === "confirm") return { text: "paste it into Supabase to use it", cls: "" };
   if (ME && ME.sending === false) return { text: "written, but sending is off", cls: "no" };
   if (!WELCOME_WIRED) return { text: "written, but WELCOME_SECRET is not set", cls: "no" };
@@ -668,7 +670,9 @@ function paintCampaigns() {
 }
 
 function openCampaign(key) {
-  var c = CAMPAIGNS.filter(function (x) { return x.key === key; })[0];
+  /* A reload that failed leaves the rows on screen and the list gone.
+     Clicking one then is rare and harmless, but it should not throw. */
+  var c = (CAMPAIGNS || []).filter(function (x) { return x.key === key; })[0];
   if (!c) return;
   CAMPKEY = key;
   var t = c.template || {};
@@ -678,13 +682,18 @@ function openCampaign(key) {
   $("tpreheader").value = t.preheader || "";
   $("tgreeting").value  = t.greeting  || "Hello,";
   $("tbody").value      = t.body      || "";
-  $("camphint").innerHTML = key === "confirm"
+  var COMPOSE = "Blank line between paragraphs. <code>## </code> starts a heading. "
+    + "<code>[Button](https://\u2026)</code> on its own line makes the button.";
+  $("camphint").innerHTML =
+      key === "confirm"
     ? "Keep <code>{{ .ConfirmationURL }}</code> exactly as it is \u2014 it is where "
       + "Supabase puts the link, and the email does nothing without it."
-    : "Blank line between paragraphs. <code>## </code> starts a heading. "
-      + "<code>[Button](https://\u2026)</code> on its own line makes the button. "
-      + "<code>{{name}}</code> becomes their name.";
+    : key === "live"
+    ? COMPOSE + " Saving keeps the draft; it sends nothing. When it is time, "
+      + "open it in the Write tab, paste the addresses in and send it there."
+    : COMPOSE + " <code>{{name}}</code> becomes their name.";
   show($("tcopy"), key === "confirm");
+  show($("topen"), key === "live");
   show($("tframe"), false);
   $("tmsg").textContent = "";
   show($("campedit"), true);
@@ -694,7 +703,10 @@ function openCampaign(key) {
 function campDraft() {
   return {
     key: CAMPKEY,
-    audience: CAMPKEY,            /* picks the footer\u2019s consent line */
+    /* Picks the footer's consent line. The announcement goes to the
+       waiting list, so it previews with the waiting list's sentence
+       rather than one named after itself. */
+    audience: CAMPKEY === "live" ? "waiting" : CAMPKEY,
     subject: $("tsubject").value,
     preheader: $("tpreheader").value,
     greeting: $("tgreeting").value,
@@ -737,6 +749,24 @@ $("tcopy").addEventListener("click", async function () {
   }
 });
 
+/* The announcement is the one email here that a person still sends, so
+   this hands the saved words to the composer rather than sending them.
+   It deliberately does not paste the addresses: choosing who an email
+   goes to is the one decision this console never makes for anybody. */
+$("topen").addEventListener("click", function () {
+  var d = campDraft();
+  $("subject").value   = d.subject;
+  $("preheader").value = d.preheader;
+  $("greeting").value  = d.greeting;
+  $("body").value      = d.body;
+
+  var waiting = document.querySelector('input[name="aud"][value="waiting"]');
+  if (waiting) { waiting.checked = true; waiting.dispatchEvent(new Event("change")); }
+
+  document.querySelector('.tab[data-view="write"]').click();
+  $("addrs").focus();
+});
+
 $("tsave").addEventListener("click", async function () {
   var d = campDraft();
   if (!d.subject.trim() || !d.body.trim()) {
@@ -748,8 +778,9 @@ $("tsave").addEventListener("click", async function () {
   try {
     await call("admin-templates", { body: d });
     $("tmsg").innerHTML = '<span class="said">Saved.' +
-      (CAMPKEY === "welcome" ? " Everyone who joins from now on gets these words." : "") +
-      "</span>";
+      (CAMPKEY === "welcome" ? " Everyone who joins from now on gets these words."
+       : CAMPKEY === "live"  ? " Nothing has been sent \u2014 it is a draft until you send it."
+       : "") + "</span>";
     CAMPAIGNS = null;
     await loadCampaigns();
   } catch (err) {

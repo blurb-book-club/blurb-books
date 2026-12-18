@@ -147,6 +147,42 @@ on conflict (key) do nothing;
 
 
 -- ------------------------------------------------------------
+-- The announcement.
+--
+-- Unlike the other two this one is sent by a person, once, from the
+-- Write tab. It is kept here anyway for a duller reason: it gets
+-- written weeks before it is sent, by two people, and a draft that
+-- lives in one browser's local storage is a draft that is one cleared
+-- cache away from gone.
+--
+-- Dollar-quoted rather than concatenated, because the copy has
+-- apostrophes in it and ''doubling'' every one of them is how a typo
+-- gets into an email that goes to everybody at once.
+-- ------------------------------------------------------------
+insert into public.email_templates (key, subject, preheader, greeting, body)
+values (
+  'live',
+  'Blurb is open',
+  'You asked to hear when the book club was live. It is.',
+  'Hello,',
+  $body$A while ago you left your email on a nearly empty page and asked to hear when Blurb was ready. Thank you for waiting.
+
+## What it is
+
+You get a shelf. You put books on it and write down what you honestly thought — three stars with a reason is worth more than five out of politeness, and it is the reason people will read.
+
+Everyone else has a shelf too, and you can read theirs.
+
+## One book a month, chosen together
+
+Anyone can nominate a book. Everyone votes. Whatever wins is what the club reads that month.
+
+[Claim your shelf](https://blurb-books.com)$body$
+)
+on conflict (key) do nothing;
+
+
+-- ------------------------------------------------------------
 -- The confirmation email.
 --
 -- This one is NOT sent by Blurb. Supabase sends it, because only

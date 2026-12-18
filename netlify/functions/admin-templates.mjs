@@ -26,9 +26,13 @@ export const CAMPAIGNS = [
     name: "Blurb is live",
     sentBy: "you",
     when: "Once, by hand, from the Write tab",
-    editable: false,
-    note: "The announcement to the waiting list. It is written and sent like any "
-        + "other email, so it has no saved template -- it is only ever sent once.",
+    editable: true,
+    /* Editable although nothing sends it automatically. It is written
+       weeks before it goes out, by two people, and the alternative was
+       a draft living in one browser's local storage. */
+    note: "The announcement to the waiting list. Written here, then opened in the "
+        + "Write tab when it is time to send it \u2014 a person still presses send.",
+    audience: "waiting",
   },
   {
     key: "welcome",
@@ -81,8 +85,6 @@ export default async (request) => {
 
   const campaign = CAMPAIGNS.find((c) => c.key === key);
   if (!campaign || !campaign.editable) {
-    /* "live" has no template on purpose, and an unknown key is somebody
-       probing. Neither is a thing to write. */
     return json({ error: "that is not an email this console keeps words for" }, 400);
   }
 
