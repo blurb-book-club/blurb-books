@@ -103,7 +103,17 @@ button.ghost:hover:not(:disabled){background:var(--ink-soft);color:var(--ink-dee
 button.danger{background:#fff;border-color:var(--warn);color:var(--warn)}
 button.sm{padding:7px 14px;font-size:13.5px}
 
-/* ---------- audience choice ---------- */
+/* ---------- audience choice ----------
+
+   The value is what the server is told, and the server picks the
+   footer's consent line from it -- so "waiting" and "custom" differ
+   only in that sentence, which is the sentence that has to be true. */
+
+var AUDIENCE_NAME = {
+  members: "the club",
+  waiting: "the waiting list",
+  custom:  "a pasted list",
+};
 .pick{display:block;border:1px solid var(--rule);border-radius:11px;padding:13px 15px;
       margin-bottom:9px;cursor:pointer}
 .pick:has(input:checked){border-color:var(--ink);background:var(--ink-soft)}
@@ -206,10 +216,20 @@ iframe{width:100%;height:560px;border:1px solid var(--rule);border-radius:11px;b
         </label>
 
         <label class="pick">
+          <input type="radio" name="aud" value="waiting">
+          <b>The waiting list</b>
+          <div class="sub">The addresses left on the coming-soon page, pasted in below —
+            Netlify keeps them, not Supabase, so they have to be exported once.
+            They asked to hear that Blurb was live and agreed to nothing else,
+            and the footer of this one says exactly that.</div>
+        </label>
+
+        <label class="pick">
           <input type="radio" name="aud" value="custom">
-          <b>Addresses I paste in</b>
-          <div class="sub">For a one-off — the people still waiting to hear that Blurb is
-            live, say. They never agreed to recommendations, so keep it to what they asked for.</div>
+          <b>Other addresses I paste in</b>
+          <div class="sub">Anyone else, one at a time or a handful — a reply that needs
+            Blurb&rsquo;s letterhead, say. The footer can only say they gave Blurb their
+            address, because that is all it knows.</div>
         </label>
 
         <div id="custombox" hidden>
@@ -641,7 +661,7 @@ async function loadSent() {
         (s.blocklistComplete ? "" :
           '<div style="font-size:12.5px;color:#B4541E">the unsubscribe list was ' +
           "only partly readable for this one</div>") +
-        "</td><td>" + (s.audience === "members" ? "the club" : "a pasted list") +
+        "</td><td>" + esc(AUDIENCE_NAME[s.audience] || s.audience) +
         "</td><td class=\"num\">" + s.sent + " of " + s.total + " " + state +
         "</td><td class=\"num mail\">" + esc(s.by || "") +
         "</td><td class=\"num\" style=\"color:#9AA2BC;font-size:13px\">" +
@@ -670,7 +690,7 @@ function audience() {
 
 Array.prototype.forEach.call(document.querySelectorAll('input[name="aud"]'), function (r) {
   r.addEventListener("change", function () {
-    show($("custombox"), audience() === "custom");
+    show($("custombox"), audience() !== "members");
     updateSendButton();
   });
 });
@@ -689,7 +709,7 @@ function draft() {
 function updateSendButton() {
   var d = draft();
   var ready = d.subject.trim() && d.body.trim();
-  if (d.audience === "custom") ready = ready && d.addresses.trim();
+  if (d.audience !== "members") ready = ready && d.addresses.trim();
   else ready = ready && CLUB && CLUB.counts && CLUB.counts.mayEmail > 0;
 
   /* The lock is enforced on the server; this only makes it visible, so
@@ -740,6 +760,8 @@ $("sendbtn").addEventListener("click", async function () {
      subject, which are the two things people get wrong. */
   var who = d.audience === "members"
     ? plural((CLUB && CLUB.counts.mayEmail) || 0, "member") + " of the club"
+    : d.audience === "waiting"
+    ? "the waiting-list addresses you pasted in"
     : "the addresses you pasted in";
   if (!confirm("Send “" + d.subject.trim() + "” to " + who + "?\n\n" +
                "This cannot be undone. An email is gone the moment it leaves.")) return;
