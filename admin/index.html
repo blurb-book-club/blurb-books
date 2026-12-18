@@ -370,7 +370,10 @@ You get a shelf. You put books on it and say what you honestly thought — three
    keeps them in rather than copied, so the two can never drift apart.
    Two paths are tried because the site may yet move out of /preview. */
 (function () {
-  var paths = ["/preview/supabase-config.js", "/supabase-config.js"];
+  /* The root first: that is where the settings live now. /preview is
+     kept as a fallback so this page works on a deploy that has not
+     taken the move yet. */
+  var paths = ["/supabase-config.js", "/preview/supabase-config.js"];
   function done() {
     /* The console's own script is further down the page and may not have
        run yet. Whichever of the two finishes last starts the console. */
@@ -381,7 +384,15 @@ You get a shelf. You put books on it and say what you honestly thought — three
     if (i >= paths.length) { window.__CFG_FAILED = true; return done(); }
     var s = document.createElement("script");
     s.src = paths[i];
-    s.onload = done;
+    /* A 200 is not proof of anything. /preview/* now redirects to the
+       homepage, and a browser will happily load that HTML as a script:
+       onerror never fires, onload does, and nothing is defined. So the
+       test is whether the settings actually arrived, not whether the
+       request came back. */
+    s.onload = function () {
+      if (window.BLURB_SUPABASE) return done();
+      next(i + 1);
+    };
     s.onerror = function () { next(i + 1); };
     document.head.appendChild(s);
   })(0);
