@@ -177,7 +177,7 @@ export function buildEmail({ subject, preheader, body, greeting, footerReason, u
              font-family:${B.font};font-size:12px;line-height:1.6;color:#8A7F75;
              border-top:1px solid ${esc(B.rule)};">
       <div><strong style="color:${esc(B.body)};">${esc(B.name)}</strong></div>
-      <div>${esc(B.origin)} &middot; a free book club, nothing for sale</div>
+      <div>${esc(B.origin)}</div>
       <div style="padding-top:9px;">
         ${esc(footerReason)}
         <a href="${esc(unsubUrl)}" style="color:#8A7F75;">Unsubscribe</a>
