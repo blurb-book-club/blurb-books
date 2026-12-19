@@ -105,12 +105,17 @@ const BUILTIN_KEYS = new Set(BUILTIN.map((c) => c.key));
    The welcome asks the environment, because WELCOME_SECRET is exactly
    what the database webhook needs to call welcome.mjs.
 
-   The recommendation email answers no flatly, because nothing sends it
-   yet -- there is no function and no schedule. That is a constant on
-   purpose rather than an env var that could be set by mistake and make
-   the console claim an email is going out when no code exists to send
-   it. It becomes a real check on the day the function does. */
-const RECOMMEND_SENDER_EXISTS = false;
+   The recommendation email now has both: netlify/functions/recommend.mjs
+   and the daily schedule declared at the bottom of it. So this is true.
+
+   It stays a constant rather than becoming an env var because there is
+   no env var to ask about -- a scheduled function needs no secret, it
+   is Netlify calling its own code. What it does still need is a
+   catalogue to recommend from, and this cannot ask about that: wiring()
+   is synchronous and the catalogue is a table. The console's dry run
+   reads it and will say so plainly if it is empty, which is the right
+   place for an answer that takes a database query to give. */
+const RECOMMEND_SENDER_EXISTS = true;
 
 function wiring(key) {
   if (key === "welcome") {
