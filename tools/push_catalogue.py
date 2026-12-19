@@ -218,10 +218,49 @@ def post(url, key, table, rows, on_conflict):
         raise SystemExit(f"\nSupabase said {err.code} on {table}:\n{detail}\n")
 
 
+# Where the key is looked for, in order. A FILE rather than an
+# environment variable, because a key pasted at a shell prompt is echoed
+# to the screen and written to ~/.zsh_history -- which has happened, and
+# cost two rotations. A file is pasted into in a text editor, where
+# pasting visibly works.
+#
+# ~/bookstore-crm/.env comes first because the key is already there for
+# fetch_blurb_members.py, and one copy on a laptop is better than two.
+# Neither location is inside a git repository that is published.
+KEY_FILES = [
+    Path.home() / "bookstore-crm" / ".env",
+    Path.home() / "Desktop" / "blurb-site" / ".env",
+]
+
+
+def read_key(explicit=None):
+    """The secret key, and where it came from. ("", "") if there is none."""
+    env_key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    if env_key:
+        return env_key, "the SUPABASE_SECRET_KEY environment variable"
+
+    for path in ([Path(explicit)] if explicit else KEY_FILES):
+        if not path.exists():
+            continue
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line.startswith("#") or "=" not in line:
+                continue
+            name, _, value = line.partition("=")
+            if name.strip() == "SUPABASE_SECRET_KEY":
+                value = value.strip().strip('"').strip("'")
+                if value:
+                    return value, str(path)
+    return "", ""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true",
                     help="check and count, send nothing")
+    ap.add_argument("--key-file", default=None,
+                    help="a file holding SUPABASE_SECRET_KEY=... "
+                         "(default: ~/bookstore-crm/.env)")
     ap.add_argument("--data", default=str(CRM), help=f"where books.json is (default {CRM})")
     args = ap.parse_args()
 
@@ -277,13 +316,24 @@ def main():
         print(json.dumps(rows[0], indent=2)[:800])
         return
 
-    key = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    key, where = read_key(args.key_file)
     if not key:
         raise SystemExit(
-            "SUPABASE_SECRET_KEY is not set.\n"
-            "  Supabase -> Project Settings -> API keys -> secret key\n"
-            "  export SUPABASE_SECRET_KEY='sb_secret_...'"
+            "No secret key found.\n\n"
+            "  Put it in a file instead of pasting it into a shell -- a key pasted\n"
+            "  at a prompt gets echoed to the screen and written to ~/.zsh_history.\n\n"
+            "    open -e ~/bookstore-crm/.env\n\n"
+            "  and give it a line reading:\n\n"
+            "    SUPABASE_SECRET_KEY=sb_secret_...\n\n"
+            "  The key is on the Supabase dashboard under Project Settings ->\n"
+            "  API keys. Or pass --key-file /path/to/a/file."
         )
+    if not key.startswith("sb_secret_"):
+        raise SystemExit(
+            f"The key in {where} does not start with sb_secret_, so it is not a\n"
+            "secret key. The publishable key cannot write to the catalogue."
+        )
+    print(f"  key read from {where}")
     url = os.environ.get("SUPABASE_URL", DEFAULT_URL).rstrip("/")
 
     print(f"\nSending to {url} ...")

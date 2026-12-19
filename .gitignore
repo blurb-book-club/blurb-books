@@ -13,3 +13,8 @@ node_modules/
 # Netlify function can read it is an open question -- see the note at
 # the top of netlify/engine/api.js.
 netlify/engine/data/
+
+# A secret key belongs in a file, and that file must never be committed.
+.env
+.env.*
+!.env.example
