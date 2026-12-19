@@ -386,12 +386,19 @@ You get a shelf. You put books on it and say what you honestly thought — three
           <button class="ghost" id="tcopy" hidden>Copy the HTML for Supabase</button>
           <button class="ghost" id="topen" hidden>Open it in the Write tab</button>
           <button class="ghost" id="tarchive" hidden>Take it out of the list</button>
+          <button class="ghost" id="tdry" hidden>Who would get this?</button>
           <span class="sub" id="tmsg"></span>
         </div>
 
         <iframe id="tframe" title="The email" sandbox="" hidden
                 style="width:100%;height:560px;border:1px solid var(--rule);
                        border-radius:11px;background:#fff;margin-top:14px"></iframe>
+
+        <!-- The dry run. Only the recommendation email has one, because it
+             is the only email whose contents are different for every
+             person who gets it: for the others, the preview above IS what
+             arrives. -->
+        <div id="dryout" hidden style="margin-top:16px"></div>
       </div>
     </section>
 
@@ -801,6 +808,8 @@ function openCampaign(key) {
      send; opening the composer only for the ones a person sends. */
   show($("tcopy"), c.kind === "external");
   show($("topen"), c.kind === "manual");
+  show($("tdry"), key === "recommend");
+  show($("dryout"), false);
 
   /* Name and audience are editable only on the ones somebody added.
      For the built-in three those two facts are code, and a box offering
@@ -1013,6 +1022,95 @@ $("tarchive").addEventListener("click", async function () {
   }
   $("tarchive").disabled = false;
 });
+
+/* ---------- the dry run ----------
+
+   The recommendation email is the only one whose contents are
+   different for every person who gets it, so it is the only one the
+   preview above cannot fully answer for: that preview shows three
+   sample books, not anybody's real five.
+
+   This asks the real question instead -- who is due one, and what
+   would actually be in theirs -- and it has to exist because the
+   sender cannot be tried out. Netlify fires a schedule against the
+   published production deploy only, so without this the first evidence
+   it worked would be an email arriving at a member's address.
+
+   It reaches the same audience code the sender does, and it writes
+   nothing: no claim, no send, no record. Pressing it twice changes as
+   much as pressing it once, which is nothing. */
+$("tdry").addEventListener("click", async function () {
+  $("tdry").disabled = true;
+  $("tmsg").textContent = "asking\u2026";
+  show($("dryout"), true);
+  $("dryout").innerHTML = '<p class="empty"><span class="spin"></span>Working out who is due\u2026</p>';
+  try {
+    var d = await call("admin-recommend");
+    $("tmsg").textContent = "";
+    $("dryout").innerHTML = dryHtml(d);
+  } catch (err) {
+    $("tmsg").textContent = "";
+    $("dryout").innerHTML = '<p class="empty">' + esc(err.message) + "</p>";
+  }
+  $("tdry").disabled = false;
+});
+
+function dryHtml(d) {
+  var out = [];
+
+  /* The things that stop it sending to anybody at all, said before the
+     list, because "nobody is due" and "the catalogue is empty" look
+     identical in a list of nobody. */
+  if (!d.template.written) {
+    out.push('<p class="empty">Nothing is written yet, so nothing would be sent.</p>');
+  } else if (!d.template.hasBooksMarker) {
+    out.push('<p class="empty">There is no <code>{{books}}</code> line, so this would '
+           + 'recommend nothing. Nothing would be sent.</p>');
+  }
+  if (!d.blocklistComplete) {
+    out.push('<p class="empty">The unsubscribe list could not be read, so nothing '
+           + 'would be sent \u2014 not knowing who has unsubscribed is not a reason to guess.</p>');
+  }
+
+  out.push('<p class="sub">Sent about ' + d.rules.dueAfterHours + ' hours after somebody joins, '
+         + 'to anyone who has ticked the box for recommendations <b>and</b> filled in a reader '
+         + 'card with both authors and genres. Checked ' + esc(String(d.checkedAt).slice(11, 16))
+         + ' UTC. Nothing was sent.</p>');
+
+  if (!d.people.length) {
+    out.push('<p class="empty">Nobody is due one right now. Anyone who joined in the last '
+           + d.rules.recentDays + ' days and has not had one yet would appear here.</p>');
+    return out.join("");
+  }
+
+  out.push('<p class="sub"><b>' + plural(d.counts.due, "member") + '</b> due, <b>'
+         + d.counts.wouldSend + '</b> would get an email.</p>');
+
+  for (var i = 0; i < d.people.length; i++) {
+    var p = d.people[i];
+    var head = '<b>' + esc(p.name || p.username || "?") + '</b>'
+             + (p.username ? ' <span class="sub">@' + esc(p.username) + '</span>' : "");
+    if (!p.wouldSend) {
+      out.push('<p style="margin:14px 0 0">' + head
+             + ' <span class="sub">\u2014 no email: ' + esc(p.why) + '</span></p>');
+      continue;
+    }
+    out.push('<p style="margin:16px 0 0">' + head + ' <span class="sub">\u2014 '
+           + esc(p.address) + '</span></p>');
+    var rows = [];
+    for (var j = 0; j < p.books.length; j++) {
+      var b = p.books[j];
+      /* The signal that produced each book is shown on purpose. When a
+         recommendation reads oddly, "why is this here" is the only
+         question worth being able to answer, and the answer is this. */
+      rows.push('<li>' + esc(b.title) + ' <span class="sub">\u2014 ' + esc(b.author)
+              + '</span><br><span class="sub">' + esc(b.reason || "(no reason \u2014 tell me)")
+              + ' &middot; ' + esc(b.type) + '</span></li>');
+    }
+    out.push('<ul class="sub" style="margin:4px 0 0;padding-left:20px">' + rows.join("") + "</ul>");
+  }
+  return out.join("");
+}
 
 $("tsave").addEventListener("click", async function () {
   var d = campDraft();
