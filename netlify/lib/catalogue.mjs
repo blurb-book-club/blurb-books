@@ -81,7 +81,7 @@ function toAuthor(row) {
   return { author: row.author, fans: row.fans, books: row.books || [] };
 }
 
-async function pagedSelect(table, select) {
+async function pagedSelect(table, select, where = "") {
   const out = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     /* order=id.asc is not cosmetic. Paging with limit and offset over
@@ -91,6 +91,7 @@ async function pagedSelect(table, select) {
     const rows = await rest.select(
       table,
       `?select=${select}&order=${table === "catalogue" ? "id" : "author_key"}.asc`
+      + where
       + `&limit=${PAGE}&offset=${page * PAGE}`,
     );
     if (!rows || !rows.length) break;
@@ -119,7 +120,20 @@ async function pagedSelect(table, select) {
 export async function loadCatalogue() {
   if (catalogueLoaded()) return allBooks().length;
 
-  const rows = await pagedSelect("catalogue", "*");
+  /* Held-back books never reach the engine.
+
+     A question bank tagged "Science & ideas" with 204 shelvings passes
+     every test matching.js applies, because every one of them asks
+     whether a book is any good and none of them asks whether it is a
+     book somebody reads for pleasure. So it is filtered out one step
+     earlier, here, rather than by adding a fourteenth condition to
+     scoring that has been tested on real readers.
+
+     Done in the query rather than with .filter() after the fact so that
+     an excluded book never counts towards the page size either -- and
+     so MIN_BOOKS below counts books that can actually be recommended,
+     which is the number worth having a floor on. */
+  const rows = await pagedSelect("catalogue", "*", "&excluded_reason=is.null");
   if (!rows.length) {
     throw new Error(
       "public.catalogue is empty. Run tools/push_catalogue.py to load it.",

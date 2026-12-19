@@ -118,6 +118,32 @@ create table if not exists public.catalogue (
   -- written, so nobody had rated them anywhere yet.
   acclaim          jsonb,
 
+  -- Why this book is held back from recommendations, or null if it is
+  -- not held back. A sentence, not a flag, because the useful question
+  -- is never "is it excluded" but "why is that excluded".
+  --
+  -- This exists because of one real book. On 2026-12-10 a reader whose
+  -- only answers were three genres was recommended "Educart CBSE Class
+  -- 10 Science Question Bank 2026-27". Nothing in the engine was wrong:
+  -- the book is tagged "Science & ideas", 204 people have it on a shelf,
+  -- it is from 2026, and it has a description. Every test it was given,
+  -- it passed. It is simply not a book you recommend to a reader.
+  --
+  -- That is a fact about the catalogue, not about the scoring, so it is
+  -- fixed here rather than in matching.js -- which stays byte for byte
+  -- the code that has been tested on real readers.
+  --
+  -- Nothing is deleted. The row stays, with its reason recorded, so the
+  -- list of what has been held back can be read at any time:
+  --
+  --   select title, author, excluded_reason from public.catalogue
+  --    where excluded_reason is not null order by title;
+  --
+  -- and so letting one back in is one UPDATE setting it to null, rather
+  -- than a re-import of something that was thrown away.
+  excluded_reason  text        check (excluded_reason is null
+                               or char_length(btrim(excluded_reason)) between 1 and 200),
+
   refreshed_at     timestamptz not null default now()
 );
 
@@ -275,6 +301,11 @@ update public.shelves
 --
 --   select count(*) from public.catalogue;
 --     -- expect 0 now, 1277 after tools/push_catalogue.py has run
+--
+--   select title, author, excluded_reason from public.catalogue
+--    where excluded_reason is not null;
+--     -- what is being held back, and why. Expect one row after the
+--     -- first push: the CBSE question bank.
 --
 --   select count(*) from public.catalogue_authors;
 --     -- expect 0 now, 24 after the push

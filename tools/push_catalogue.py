@@ -37,6 +37,7 @@ table is a good way to make sure the table never gets loaded.
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -54,6 +55,73 @@ CRM = Path.home() / "bookstore-crm" / "data"
 # through tells you nothing about what landed. In batches the failure is
 # legible and the retry is cheap.
 BATCH = 200
+
+# ---- books that are not books ----------------------------------------
+#
+# Why this list exists: on 2026-12-10 a reader whose only answers were
+# three genres was recommended "Educart CBSE Class 10 Science Question
+# Bank 2026-27". Nothing in the engine misfired. The book is tagged
+# "Science & ideas", 204 people have it on a shelf, it is from 2026 and
+# it has a description -- it passed every test it was given, because
+# every test asks "is this any good" and none of them asks "is this a
+# book somebody reads for pleasure".
+#
+# TESTED AGAINST THE TITLE AND AUTHOR ONLY, never the subjects or the
+# description, and that restriction is the whole reason this is safe.
+# Open Library's subject tags are full of syllabus words precisely
+# because good books get taught: matching on subjects flags Beloved,
+# Oryx and Crake, Inferno, The Indispensable Calvin and Hobbes and On
+# Writing. Matching on title and author flags one book in 1,277, and it
+# is the right one.
+#
+# What this is NOT: a quality filter. The tempting fix was to demand a
+# Goodreads rating, since the question bank has none -- but neither do
+# Suzanne Collins, Dan Brown, Stephen King, John Green or Arundhati Roy,
+# because Goodreads figures were only ever backfilled for older books.
+# That rule would have removed 48 of the 59 recommendable new releases.
+#
+# A list of patterns only catches what somebody has already seen, which
+# is why nothing is deleted: the row is kept with its reason in
+# catalogue.excluded_reason, so what is held back can be read back.
+NOT_BOOKS = [
+    ("an exam-board book", r"\b(cbse|ncert|icse|jee main|jee advanced|neet|upsc"
+                           r"|gcse|igcse|a-?levels?|ib diploma|gmat|toefl|ielts"
+                           r"|lsat|mcat)\b"),
+    ("an exam-prep book",  r"\b(question bank|sample papers?|previous year"
+                           r"|board exams?|solved papers?|mock tests?"
+                           r"|exam preparation|test prep|syllabus)\b"),
+    ("a school-year book", r"\b(class (ix|xii?|xi|[6-9]|1[0-2])"
+                           r"|grade ([6-9]|1[0-2])|std\.? (ix|xi{0,2}|[6-9]|1[0-2]))\b"),
+    # Fires on nothing in the catalogue today. Kept because it is the
+    # pattern most likely to catch the next one.
+    ("a study aid",        r"\b(workbook|study guide|revision notes?|answer key"
+                           r"|teacher.s (guide|edition|handbook)|coursebook"
+                           r"|practice book|crash course)\b"),
+    ("credited to a panel rather than an author",
+                           r"(experts? compilation|editorial board|panel of experts"
+                           r"|academic team|board of editors|compiled by experts)"),
+]
+
+# If a change to the patterns above suddenly holds back a chunk of the
+# catalogue, that is a bug in the patterns, not a discovery about books.
+# Stop rather than quietly shipping a catalogue with a hole in it.
+MAX_EXCLUDED = 0.02       # 2%, which is 25 books of 1,277
+
+
+def excluded_reason(book):
+    """Why this is not a book to recommend, or None.
+
+    Reads the title and the author. Deliberately not the subjects or the
+    description -- see the note above NOT_BOOKS.
+    """
+    text = ((book.get("title") or "") + " " + (book.get("author") or "")).lower()
+    why = [label for label, pattern in NOT_BOOKS if re.search(pattern, text)]
+    if not why:
+        return None
+    # The reasons, in the order they are listed, so the sentence reads
+    # the same way every time it is regenerated.
+    return "Not a book to recommend: " + "; ".join(why)
+
 
 # The thirteen, spelled once. The same list as the reader card's and the
 # same list as catalogue_genre_allowed's in 006_the_catalogue.sql.
@@ -97,6 +165,7 @@ def row_for(book):
         "recent":           bool(book.get("recent")),
         "description":      book.get("description"),
         "acclaim":          book.get("acclaim"),
+        "excluded_reason":  excluded_reason(book),
     }
 
 
@@ -177,11 +246,30 @@ def main():
         entries = json.loads(similar_file.read_text()).get("authors", {})
         authors = [author_row(k, v) for k, v in entries.items()]
 
+    held = [r for r in rows if r["excluded_reason"]]
+    if len(held) > len(rows) * MAX_EXCLUDED:
+        print(f"{len(held)} of {len(rows)} books would be held back, which is more "
+              f"than {MAX_EXCLUDED:.0%} and is almost certainly a pattern that is "
+              f"too greedy rather than a catalogue full of textbooks.\n"
+              f"Nothing was sent. Check NOT_BOOKS.", file=sys.stderr)
+        for r in held[:20]:
+            print(f"  - {r['title']}  ({r['excluded_reason']})", file=sys.stderr)
+        raise SystemExit(1)
+
     print(f"{len(rows)} books, {len(authors)} authors, from {data}")
     print(f"  with a description: {sum(1 for r in rows if r['description'])}")
     print(f"  with a jacket:      {sum(1 for r in rows if r['cover_id'])}")
     print(f"  recent:             {sum(1 for r in rows if r['recent'])}")
     print(f"  acclaimed:          {sum(1 for r in rows if r['acclaim'])}")
+
+    # Printed every run, including when it is empty, so that a refresh
+    # that starts holding back forty books is noticed the day it happens
+    # rather than the day somebody wonders where a book went.
+    print(f"  held back:          {len(held)}")
+    for r in held:
+        print(f"    - {r['title']}")
+        print(f"      {r['author']}")
+        print(f"      {r['excluded_reason']}")
 
     if args.dry_run:
         print("\n--dry-run: nothing was sent.")
