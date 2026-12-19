@@ -280,7 +280,7 @@ export const FOOTER_REASON = {
      tick the box still gets this one, and telling them they asked for
      book recommendations would not be true. */
   welcome: "You are getting this because you have just joined Blurb at "
-         + "blurb-books.com. It is the only automatic email Blurb sends.",
+         + "blurb-books.com. It is sent once, when you join.",
 
   /* The day-after recommendations.
 
