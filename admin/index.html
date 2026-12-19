@@ -689,7 +689,7 @@ Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
    Supabase’s -- written here so it looks like Blurb, then carried
    across by hand, because only Supabase can make the link in it. */
 
-var CAMPAIGNS = null, CAMPKEY = null, WELCOME_WIRED = false;
+var CAMPAIGNS = null, CAMPKEY = null;
 
 var SENT_BY = {
   you:      { label: "you, by hand",      cls: "" },
@@ -702,7 +702,6 @@ async function loadCampaigns() {
   try {
     var r = await call("admin-templates");
     CAMPAIGNS = r.campaigns || [];
-    WELCOME_WIRED = !!r.welcomeWired;
   } catch (err) {
     CAMPAIGNS = null;
     $("camplist").innerHTML = '<p class="empty">' + esc(err.message) + "</p>";
@@ -731,10 +730,17 @@ function campState(c) {
   }
 
   /* automatic: the only kind that goes out without anybody watching,
-     so the only kind whose status depends on the machinery being on. */
+     so the only kind whose status depends on the machinery being on.
+
+     c.wired is the server's answer to "does the thing that sends this
+     actually exist". Written words on an automatic email look finished,
+     and an email that silently never sends is the worst thing this
+     console could hide -- nobody is waiting for it to arrive. */
   if (ME && ME.sending === false) return { text: "written, but sending is off", cls: "no" };
-  if (!WELCOME_WIRED) return { text: "written, but WELCOME_SECRET is not set", cls: "no" };
-  return { text: "live \u2014 goes out when somebody joins", cls: "ok" };
+  if (c.wired === false) {
+    return { text: "written, but " + (c.notWired || "nothing sends it yet"), cls: "no" };
+  }
+  return { text: "live \u2014 " + (c.when || "").toLowerCase(), cls: "ok" };
 }
 
 
@@ -778,7 +784,12 @@ function openCampaign(key) {
   var COMPOSE = "Blank line between paragraphs. <code>## </code> starts a heading. "
     + "<code>[Button](https://\u2026)</code> on its own line makes the button.";
   $("camphint").innerHTML =
-      c.kind === "external"
+      key === "recommend"
+    ? COMPOSE + " Put <code>{{books}}</code> on a line of its own where the books "
+      + "should go \u2014 everything above it and below it is yours, and the middle "
+      + "is different for every member. <code>{{name}}</code> becomes their name. "
+      + "The preview shows three real books so you can see what you are writing around."
+    : c.kind === "external"
     ? "Keep <code>{{ .ConfirmationURL }}</code> exactly as it is \u2014 it is where "
       + "Supabase puts the link, and the email does nothing without it."
     : c.kind === "manual"

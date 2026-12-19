@@ -65,6 +65,19 @@ export const BUILTIN = [
     audience: "welcome",
   },
   {
+    key: "recommend",
+    name: "Books for you",
+    sentBy: "automatic",
+    kind: "automatic",
+    when: "A day after somebody joins, if their reader card is filled in",
+    editable: true,
+    note: "The only email whose contents Blurb writes. You write what goes above "
+        + "and below; the books in the middle are chosen per member from their "
+        + "reader card, so no two are the same. Put {{books}} on its own line "
+        + "where they should go.",
+    audience: "recommend",
+  },
+  {
     key: "confirm",
     name: "Confirm your email address",
     sentBy: "supabase",
@@ -79,6 +92,39 @@ export const BUILTIN = [
 ];
 
 const BUILTIN_KEYS = new Set(BUILTIN.map((c) => c.key));
+
+/* Does the thing that sends this email actually exist yet?
+
+   Only the automatic ones can answer no, and the answer matters more
+   for them than for any other email here: words saved for an automatic
+   email look finished, and the gap between "written" and "will
+   actually go out" is invisible unless something says so. An email
+   that silently never sends is the worst outcome in this whole
+   console, because nobody is waiting for it to arrive.
+
+   The welcome asks the environment, because WELCOME_SECRET is exactly
+   what the database webhook needs to call welcome.mjs.
+
+   The recommendation email answers no flatly, because nothing sends it
+   yet -- there is no function and no schedule. That is a constant on
+   purpose rather than an env var that could be set by mistake and make
+   the console claim an email is going out when no code exists to send
+   it. It becomes a real check on the day the function does. */
+const RECOMMEND_SENDER_EXISTS = false;
+
+function wiring(key) {
+  if (key === "welcome") {
+    return process.env.WELCOME_SECRET
+      ? { wired: true }
+      : { wired: false, notWired: "WELCOME_SECRET is not set" };
+  }
+  if (key === "recommend") {
+    return RECOMMEND_SENDER_EXISTS
+      ? { wired: true }
+      : { wired: false, notWired: "nothing sends it yet" };
+  }
+  return {};
+}
 
 const FIELDS = ["subject", "preheader", "greeting", "body"];
 
@@ -146,13 +192,14 @@ export default async (request) => {
 
     return json({
       campaigns: [
-        ...BUILTIN.map((c) => ({ ...c, template: byKey[c.key] || null })),
+        ...BUILTIN.map((c) => ({
+          ...c,
+          template: byKey[c.key] || null,
+          ...wiring(c.key),
+        })),
         ...added,
       ],
       audiences: AUDIENCES,
-      /* So the console can say whether the welcome would actually go
-         out, rather than only that its words exist. */
-      welcomeWired: !!process.env.WELCOME_SECRET,
     });
   }
 
@@ -279,6 +326,18 @@ export default async (request) => {
       }
       patch.audience = String(input.audience);
     }
+  }
+
+  /* The recommendation email is a wrapper around a list it does not
+     contain. Without the marker the books have nowhere to go and the
+     email goes out as a friendly note recommending nothing -- which
+     reads as working, and is the reason to refuse it here rather than
+     let somebody find out from a member. */
+  if (key === "recommend" && !/^\s*\{\{\s*books\s*\}\}\s*$/im.test(patch.body)) {
+    return json({
+      error: "This one needs {{books}} on a line of its own \u2014 it is where the "
+           + "books go, and without it the email recommends nothing.",
+    }, 400);
   }
 
   /* The confirmation email is worthless without Supabase's own

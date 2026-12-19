@@ -26,6 +26,26 @@ import { buildEmail, FOOTER_REASON, BLURB } from "../lib/email.mjs";
    link. Here it becomes something clickable so the footer looks right. */
 const UNSUB = "{{UNSUB_URL}}";
 
+/* Three real books, for previewing the one email whose contents are not
+   written by hand. The recommendation email's body is a wrapper: the
+   person writes what goes above and below, and the engine fills the
+   middle differently for every member. Nobody can write that wrapper
+   well without seeing a book sitting in it.
+
+   Real titles with real jacket ids on purpose. A preview full of
+   "Book One / Author One" tells you the layout works and nothing about
+   whether the email reads properly, which is the only question worth
+   asking at this stage. The reasons are the engine's own sentences,
+   copied from a real run against the club's own members. */
+const SAMPLE_BOOKS = [
+  { title: "The Black Prism", author: "Brent Weeks", coverId: 6459308,
+    reason: "Readers who love Brandon Sanderson and Robin Hobb both love this" },
+  { title: "A Wizard of Earthsea", author: "Ursula K. Le Guin", coverId: 13617691,
+    reason: "Readers who love Tolkien also love this" },
+  { title: "The Secret of Secrets", author: "Dan Brown", coverId: 15200463,
+    reason: "New in Crime & thriller, which they read" },
+];
+
 export default async (request) => {
   if (request.method !== "POST") return json({ error: "POST only" }, 405);
 
@@ -39,6 +59,10 @@ export default async (request) => {
     body:      String(input.body || "").split(UNSUB).join(""),
     footerReason: FOOTER_REASON[audience] || FOOTER_REASON.custom,
     unsubUrl: "https://blurb-books.com/unsubscribe",
+    /* Only the recommendation email has a books block to fill. Every
+       other email that happens to contain {{books}} renders it as
+       nothing, which is what it will do when sent. */
+    books: audience === "recommend" ? SAMPLE_BOOKS : null,
   });
 
   return json({ html, sender: { name: BLURB.senderName, email: BLURB.senderEmail } });
