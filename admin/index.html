@@ -102,14 +102,13 @@ button.ghost{background:#fff;color:var(--ink)}
 button.ghost:hover:not(:disabled){background:var(--ink-soft);color:var(--ink-deep)}
 button.danger{background:#fff;border-color:var(--warn);color:var(--warn)}
 button.sm{padding:7px 14px;font-size:13.5px}
-
-/* ---------- audience choice ---------- */
 .pick{display:block;border:1px solid var(--rule);border-radius:11px;padding:13px 15px;
       margin-bottom:9px;cursor:pointer}
 .pick:has(input:checked){border-color:var(--ink);background:var(--ink-soft)}
 .pick input{margin-right:9px}
 .pick b{font-weight:800;color:var(--ink-deep)}
 .pick .sub{margin:4px 0 0 25px;font-size:13px}
+.said{color:#1F7A4D;font-weight:700}
 
 /* ---------- numbers ---------- */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
@@ -189,6 +188,7 @@ iframe{width:100%;height:560px;border:1px solid var(--rule);border-radius:11px;b
 
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-view="write" aria-selected="true">Write an email</button>
+      <button class="tab" role="tab" data-view="emails" aria-selected="false">Emails</button>
       <button class="tab" role="tab" data-view="club" aria-selected="false">The club</button>
       <button class="tab" role="tab" data-view="sent" aria-selected="false">Already sent</button>
     </div>
@@ -206,10 +206,20 @@ iframe{width:100%;height:560px;border:1px solid var(--rule);border-radius:11px;b
         </label>
 
         <label class="pick">
+          <input type="radio" name="aud" value="waiting">
+          <b>The waiting list</b>
+          <div class="sub">The addresses left on the coming-soon page, pasted in below —
+            Netlify keeps them, not Supabase, so they have to be exported once.
+            They asked to hear that Blurb was live and agreed to nothing else,
+            and the footer of this one says exactly that.</div>
+        </label>
+
+        <label class="pick">
           <input type="radio" name="aud" value="custom">
-          <b>Addresses I paste in</b>
-          <div class="sub">For a one-off — the people still waiting to hear that Blurb is
-            live, say. They never agreed to recommendations, so keep it to what they asked for.</div>
+          <b>Other addresses I paste in</b>
+          <div class="sub">Anyone else, one at a time or a handful — a reply that needs
+            Blurb&rsquo;s letterhead, say. The footer can only say they gave Blurb their
+            address, because that is all it knows.</div>
         </label>
 
         <div id="custombox" hidden>
@@ -276,6 +286,115 @@ You get a shelf. You put books on it and say what you honestly thought — three
     </section>
 
     <!-- ---------- CLUB ---------- -->
+    <!-- ---------- EMAILS ---------- -->
+    <section id="v-emails" hidden>
+      <div class="card">
+        <h2>Every email Blurb sends</h2>
+        <p class="sub">Three are built in: Blurb sends the welcome on its own, Supabase
+          sends the confirmation, and the announcement waits for you. Everything below
+          those is one you added. Each one keeps its words here, so a typo is a save
+          rather than a deploy.</p>
+        <div id="camplist"><p class="empty"><span class="spin"></span>Reading…</p></div>
+        <div class="row" style="margin-top:15px">
+          <button class="ghost" id="campnew">+ Add an email</button>
+        </div>
+      </div>
+
+      <div class="card" id="campadd" hidden>
+        <h2>A new email</h2>
+        <p class="sub">A name and who it is for. You write the words next and send it
+          yourself from the Write tab — adding one here gives Blurb somewhere to keep
+          the words, not a reason to send them. Nothing added here ever sends itself.</p>
+
+        <label for="newname">What is it called?</label>
+        <input id="newname" type="text" maxlength="60" placeholder="February&rsquo;s book">
+        <p class="sub">Only you and your collaborator see this name. The subject line is
+          a separate thing, written next.</p>
+
+        <label>Who is it for?</label>
+        <p class="sub">This does not choose the addresses — you still do that in the
+          Write tab. It chooses the sentence in the footer that explains why the email
+          arrived, and that sentence has to be true.</p>
+
+        <label class="pick">
+          <input type="radio" name="newaud" value="members" checked>
+          <b>The club</b>
+          <div class="sub">Members who ticked the box for book recommendations.</div>
+        </label>
+
+        <label class="pick">
+          <input type="radio" name="newaud" value="waiting">
+          <b>The waiting list</b>
+          <div class="sub">They asked to hear that Blurb was live and agreed to nothing
+            else. Use this only for something they would count as that.</div>
+        </label>
+
+        <label class="pick">
+          <input type="radio" name="newaud" value="custom">
+          <b>Other addresses I paste in</b>
+          <div class="sub">The footer can only say they gave Blurb their address,
+            because that is all it knows.</div>
+        </label>
+
+        <div class="row">
+          <button id="newmake">Add it</button>
+          <button class="ghost" id="newcancel">Never mind</button>
+          <span class="sub" id="newmsg"></span>
+        </div>
+      </div>
+
+      <div class="card" id="campedit" hidden>
+        <h2 id="campname">—</h2>
+        <p class="sub" id="campnote"></p>
+
+        <div id="campown" hidden>
+          <div class="grid2">
+            <div>
+              <label for="tname">What it is called</label>
+              <input id="tname" type="text" maxlength="60">
+            </div>
+            <div>
+              <label for="taud">Who it is for</label>
+              <div class="row" id="taudrow" style="margin-top:0"></div>
+            </div>
+          </div>
+          <p class="sub">A built-in email cannot be renamed or re-aimed here, because
+            what it is and who gets it are decided by code. This one can.</p>
+        </div>
+
+        <label for="tsubject">Subject</label>
+        <input id="tsubject" type="text" maxlength="140">
+
+        <div class="grid2">
+          <div>
+            <label for="tpreheader">Preview line</label>
+            <input id="tpreheader" type="text" maxlength="160">
+          </div>
+          <div>
+            <label for="tgreeting">Opening line</label>
+            <input id="tgreeting" type="text" maxlength="60">
+          </div>
+        </div>
+
+        <label for="tbody">Message</label>
+        <textarea id="tbody" rows="14"></textarea>
+        <p class="sub" id="camphint"></p>
+
+        <div class="row">
+          <button id="tsave">Save the words</button>
+          <button class="ghost" id="tpreview">See it</button>
+          <button class="ghost" id="tcopy" hidden>Copy the HTML for Supabase</button>
+          <button class="ghost" id="topen" hidden>Open it in the Write tab</button>
+          <button class="ghost" id="tarchive" hidden>Take it out of the list</button>
+          <span class="sub" id="tmsg"></span>
+        </div>
+
+        <iframe id="tframe" title="The email" sandbox="" hidden
+                style="width:100%;height:560px;border:1px solid var(--rule);
+                       border-radius:11px;background:#fff;margin-top:14px"></iframe>
+      </div>
+    </section>
+
     <section id="v-club" hidden>
       <div class="stats" id="clubstats"></div>
       <div class="card">
@@ -314,7 +433,10 @@ You get a shelf. You put books on it and say what you honestly thought — three
    keeps them in rather than copied, so the two can never drift apart.
    Two paths are tried because the site may yet move out of /preview. */
 (function () {
-  var paths = ["/preview/supabase-config.js", "/supabase-config.js"];
+  /* The root first: that is where the settings live now. /preview is
+     kept as a fallback so this page works on a deploy that has not
+     taken the move yet. */
+  var paths = ["/supabase-config.js", "/preview/supabase-config.js"];
   function done() {
     /* The console's own script is further down the page and may not have
        run yet. Whichever of the two finishes last starts the console. */
@@ -325,7 +447,15 @@ You get a shelf. You put books on it and say what you honestly thought — three
     if (i >= paths.length) { window.__CFG_FAILED = true; return done(); }
     var s = document.createElement("script");
     s.src = paths[i];
-    s.onload = done;
+    /* A 200 is not proof of anything. /preview/* now redirects to the
+       homepage, and a browser will happily load that HTML as a script:
+       onerror never fires, onload does, and nothing is defined. So the
+       test is whether the settings actually arrived, not whether the
+       request came back. */
+    s.onload = function () {
+      if (window.BLURB_SUPABASE) return done();
+      next(i + 1);
+    };
     s.onerror = function () { next(i + 1); };
     document.head.appendChild(s);
   })(0);
@@ -542,10 +672,359 @@ Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (t) {
       t.setAttribute("aria-selected", String(t === tab));
     });
-    ["write", "club", "sent"].forEach(function (v) {
+    ["write", "emails", "club", "sent"].forEach(function (v) {
       show($("v-" + v), v === tab.dataset.view);
     });
+    /* Read when it is opened rather than at sign-in: it is the only tab
+       most days that nobody looks at. */
+    if (tab.dataset.view === "emails" && !CAMPAIGNS) loadCampaigns();
   });
+});
+
+/* ---------- the emails that send themselves ----------
+
+   The console can only edit two of the three. "Blurb is live" is
+   written in the Write tab and sent once; it has no saved words
+   because there is nothing to reuse. The confirmation email is
+   Supabase’s -- written here so it looks like Blurb, then carried
+   across by hand, because only Supabase can make the link in it. */
+
+var CAMPAIGNS = null, CAMPKEY = null, WELCOME_WIRED = false;
+
+var SENT_BY = {
+  you:      { label: "you, by hand",      cls: "" },
+  automatic:{ label: "Blurb, on its own", cls: "ok" },
+  supabase: { label: "Supabase",          cls: "" },
+};
+
+async function loadCampaigns() {
+  $("camplist").innerHTML = '<p class="empty"><span class="spin"></span>Reading\u2026</p>';
+  try {
+    var r = await call("admin-templates");
+    CAMPAIGNS = r.campaigns || [];
+    WELCOME_WIRED = !!r.welcomeWired;
+  } catch (err) {
+    CAMPAIGNS = null;
+    $("camplist").innerHTML = '<p class="empty">' + esc(err.message) + "</p>";
+    return;
+  }
+  paintCampaigns();
+}
+
+/* What each one's state actually is, in a sentence rather than a
+   green dot. "Ready" on a thing that cannot send would be a lie. */
+/* What the chip under each row says.
+   Keyed on kind rather than on the key itself, because the list is no
+   longer a fixed three: an email somebody adds this afternoon has to
+   get an honest status without this function being edited.
+
+   "Saved" and "sent" are deliberately never the same word. Only the
+   automatic one can claim to be live, and only once the thing that
+   fires it actually exists. */
+function campState(c) {
+  if (!c.template) return { text: "no words saved yet", cls: "no" };
+
+  if (c.kind === "external") return { text: "paste it into Supabase to use it", cls: "" };
+
+  if (c.kind === "manual") {
+    return { text: "saved \u2014 send it from the Write tab", cls: "" };
+  }
+
+  /* automatic: the only kind that goes out without anybody watching,
+     so the only kind whose status depends on the machinery being on. */
+  if (ME && ME.sending === false) return { text: "written, but sending is off", cls: "no" };
+  if (!WELCOME_WIRED) return { text: "written, but WELCOME_SECRET is not set", cls: "no" };
+  return { text: "live \u2014 goes out when somebody joins", cls: "ok" };
+}
+
+
+function paintCampaigns() {
+  $("camplist").innerHTML = CAMPAIGNS.map(function (c) {
+    var by = SENT_BY[c.sentBy] || SENT_BY.you;
+    var st = campState(c);
+    return '<div class="pick" style="cursor:' + (c.editable ? "pointer" : "default") + '"' +
+      (c.editable ? ' data-camp="' + esc(c.key) + '"' : "") + ">" +
+      "<b>" + esc(c.name) + "</b>" +
+      '<div class="sub">' + esc(c.when) + " \u00b7 sent by " + esc(by.label) +
+        (c.added && AUDIENCE_NAME[c.audience]
+          ? " \u00b7 for " + esc(AUDIENCE_NAME[c.audience]) : "") + "</div>" +
+      '<div class="sub">' + esc(c.note) + "</div>" +
+      '<div style="margin-top:7px"><span class="chip ' + st.cls + '">' +
+        esc(st.text) + "</span>" +
+      (c.editable
+        ? ' <span class="sub" style="white-space:nowrap">\u2014 click to write it</span>'
+        : "") +
+      "</div></div>";
+  }).join("");
+
+  Array.prototype.forEach.call($("camplist").querySelectorAll("[data-camp]"), function (el) {
+    el.addEventListener("click", function () { openCampaign(el.dataset.camp); });
+  });
+}
+
+function openCampaign(key) {
+  /* A reload that failed leaves the rows on screen and the list gone.
+     Clicking one then is rare and harmless, but it should not throw. */
+  var c = (CAMPAIGNS || []).filter(function (x) { return x.key === key; })[0];
+  if (!c) return;
+  CAMPKEY = key;
+  var t = c.template || {};
+  $("campname").textContent = c.name;
+  $("campnote").textContent = c.note;
+  $("tsubject").value   = t.subject   || "";
+  $("tpreheader").value = t.preheader || "";
+  $("tgreeting").value  = t.greeting  || "Hello,";
+  $("tbody").value      = t.body      || "";
+  var COMPOSE = "Blank line between paragraphs. <code>## </code> starts a heading. "
+    + "<code>[Button](https://\u2026)</code> on its own line makes the button.";
+  $("camphint").innerHTML =
+      c.kind === "external"
+    ? "Keep <code>{{ .ConfirmationURL }}</code> exactly as it is \u2014 it is where "
+      + "Supabase puts the link, and the email does nothing without it."
+    : c.kind === "manual"
+    ? COMPOSE + " Saving keeps the draft; it sends nothing. When it is time, "
+      + "open it in the Write tab, paste the addresses in and send it there."
+    : COMPOSE + " <code>{{name}}</code> becomes their name.";
+
+  /* Copying HTML out is only meaningful for the email Blurb does not
+     send; opening the composer only for the ones a person sends. */
+  show($("tcopy"), c.kind === "external");
+  show($("topen"), c.kind === "manual");
+
+  /* Name and audience are editable only on the ones somebody added.
+     For the built-in three those two facts are code, and a box offering
+     to change them would be a box that lies. */
+  show($("campown"), !!c.added);
+  show($("tarchive"), !!c.added);
+  if (c.added) {
+    $("tname").value = c.name || "";
+    paintAudPicker(c.audience);
+  }
+
+  show($("tframe"), false);
+  $("tmsg").textContent = "";
+  show($("campedit"), true);
+  $("campedit").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* The three audiences, and the one place they are named.
+
+   Used by the Emails tab (on the rows somebody added, and in the
+   editor's picker), by the Write tab's history, and validated server
+   side in admin-templates.mjs and admin-send.mjs. A fourth audience is
+   a line here and a line there rather than a conditional in five
+   places -- and it is also a new sentence in FOOTER_REASON, without
+   which the email goes out with no consent line at all. */
+var AUDIENCES = ["members", "waiting", "custom"];
+
+var AUDIENCE_NAME = {
+  members: "the club",
+  waiting: "the waiting list",
+  custom:  "a pasted list",
+};
+
+function paintAudPicker(current) {
+  $("taudrow").innerHTML = AUDIENCES.map(function (a) {
+    return '<label class="sub" style="display:inline-flex;align-items:center;gap:5px;' +
+      'margin-right:12px;cursor:pointer">' +
+      '<input type="radio" name="taud" value="' + esc(a) + '"' +
+      (a === current ? " checked" : "") + ">" + esc(AUDIENCE_NAME[a] || a) + "</label>";
+  }).join("");
+}
+
+function campOf(key) {
+  return (CAMPAIGNS || []).filter(function (x) { return x.key === key; })[0] || null;
+}
+
+/* Which consent sentence the preview and the send should carry.
+
+   For the built-in three this is a property of the email itself: the
+   welcome names the account, the confirmation names the attempt, and
+   the announcement goes to the waiting list -- so each previews with
+   its own sentence rather than one named after its key.
+
+   For an email somebody added it is whatever they chose, read live off
+   the radios so the preview changes as they change their mind. */
+function campAudience() {
+  var c = campOf(CAMPKEY);
+  if (c && c.added) {
+    var picked = document.querySelector('input[name="taud"]:checked');
+    return picked ? picked.value : (c.audience || "custom");
+  }
+  return c ? c.audience : CAMPKEY;
+}
+
+function campDraft() {
+  var c = campOf(CAMPKEY);
+  var d = {
+    key: CAMPKEY,
+    audience: campAudience(),
+    subject: $("tsubject").value,
+    preheader: $("tpreheader").value,
+    greeting: $("tgreeting").value,
+    body: $("tbody").value,
+  };
+  /* Only sent for the ones that own them. The server ignores both on a
+     built-in anyway, but not sending them says the same thing in the
+     one place somebody will read it. */
+  if (c && c.added) {
+    d.name = $("tname").value;
+  }
+  return d;
+}
+
+/* The preview function needs no sign-in and reaches no data, so it is
+   the same one the /email page uses -- and the same buildEmail() the
+   real send uses, which is the only reason a preview is worth having. */
+async function campHtml() {
+  var res = await fetch("/.netlify/functions/email-preview", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(campDraft()),
+  });
+  var data = await res.json();
+  if (!data.html) throw new Error(data.error || "no email came back");
+  return data.html;
+}
+
+$("tpreview").addEventListener("click", async function () {
+  $("tmsg").textContent = "drawing\u2026";
+  try {
+    $("tframe").srcdoc = await campHtml();
+    show($("tframe"), true);
+    $("tmsg").textContent = "";
+  } catch (err) { $("tmsg").textContent = err.message; }
+});
+
+$("tcopy").addEventListener("click", async function () {
+  $("tmsg").textContent = "building it\u2026";
+  try {
+    var html = await campHtml();
+    await navigator.clipboard.writeText(html);
+    $("tmsg").innerHTML = '<span class="said">Copied. Supabase \u2192 Authentication \u2192 ' +
+      'Email Templates \u2192 Confirm signup, and paste it over what is there.</span>';
+  } catch (err) {
+    $("tmsg").textContent = "Could not copy it: " + err.message;
+  }
+});
+
+/* The announcement is the one email here that a person still sends, so
+   this hands the saved words to the composer rather than sending them.
+   It deliberately does not paste the addresses: choosing who an email
+   goes to is the one decision this console never makes for anybody. */
+$("topen").addEventListener("click", function () {
+  var d = campDraft();
+  $("subject").value   = d.subject;
+  $("preheader").value = d.preheader;
+  $("greeting").value  = d.greeting;
+  $("body").value      = d.body;
+
+  /* Pre-selects the audience this email was written for, so the footer
+     in the composer matches the footer in the preview. It deliberately
+     does not paste the addresses: choosing who an email goes to is the
+     one decision this console never makes for anybody. */
+  var want = campAudience();
+  var radio = document.querySelector('input[name="aud"][value="' + want + '"]');
+  if (radio) { radio.checked = true; radio.dispatchEvent(new Event("change")); }
+
+  document.querySelector('.tab[data-view="write"]').click();
+  /* The club needs no addresses typed in, so the cursor belongs on the
+     subject rather than in an empty box the send will not read. */
+  if (want === "members") { $("subject").focus(); } else { $("addrs").focus(); }
+});
+
+/* ---------- adding one ---------- */
+
+$("campnew").addEventListener("click", function () {
+  $("newname").value = "";
+  $("newmsg").textContent = "";
+  var first = document.querySelector('input[name="newaud"][value="members"]');
+  if (first) first.checked = true;
+  show($("campadd"), true);
+  show($("campedit"), false);
+  $("campadd").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("newname").focus();
+});
+
+$("newcancel").addEventListener("click", function () {
+  show($("campadd"), false);
+});
+
+$("newmake").addEventListener("click", async function () {
+  var name = $("newname").value.trim();
+  if (!name) {
+    $("newmsg").textContent = "It needs a name.";
+    $("newname").focus();
+    return;
+  }
+  var picked = document.querySelector('input[name="newaud"]:checked');
+
+  $("newmake").disabled = true;
+  $("newmsg").textContent = "Adding\u2026";
+  try {
+    var r = await call("admin-templates", {
+      body: { action: "create", name: name, audience: picked ? picked.value : "" },
+    });
+    show($("campadd"), false);
+    CAMPAIGNS = null;
+    await loadCampaigns();
+    /* Straight into the editor: an email with a name and no words is
+       not finished, and leaving somebody on the list invites them to
+       think it is. */
+    if (r.created) openCampaign(r.created.key);
+  } catch (err) {
+    $("newmsg").textContent = err.message;
+  }
+  $("newmake").disabled = false;
+});
+
+/* ---------- taking one out ---------- */
+
+$("tarchive").addEventListener("click", async function () {
+  var c = campOf(CAMPKEY);
+  if (!c) return;
+  /* Archived, never deleted: these are the words of mail that may
+     already have gone out in Blurb's name. It leaves the list without
+     leaving the record. */
+  if (!confirm("Take \u201c" + (c.name || c.key) + "\u201d out of the list?\n\n"
+             + "The words are kept, and anything already sent stays in Already sent. "
+             + "It just stops appearing here.")) return;
+
+  $("tarchive").disabled = true;
+  $("tmsg").textContent = "Removing\u2026";
+  try {
+    await call("admin-templates", { body: { action: "archive", key: CAMPKEY } });
+    show($("campedit"), false);
+    CAMPAIGNS = null;
+    await loadCampaigns();
+  } catch (err) {
+    $("tmsg").textContent = err.message;
+  }
+  $("tarchive").disabled = false;
+});
+
+$("tsave").addEventListener("click", async function () {
+  var d = campDraft();
+  if (!d.subject.trim() || !d.body.trim()) {
+    $("tmsg").textContent = "It needs a subject and something in it.";
+    return;
+  }
+  $("tsave").disabled = true;
+  $("tmsg").textContent = "Saving\u2026";
+  try {
+    await call("admin-templates", { body: d });
+    var c = campOf(CAMPKEY);
+    $("tmsg").innerHTML = '<span class="said">Saved.' +
+      (!c ? ""
+       : c.kind === "automatic" ? " Everyone who joins from now on gets these words."
+       : c.kind === "manual"    ? " Nothing has been sent \u2014 it is a draft until you send it."
+       : "") + "</span>";
+    CAMPAIGNS = null;
+    await loadCampaigns();
+  } catch (err) {
+    $("tmsg").textContent = err.message;
+  }
+  $("tsave").disabled = false;
 });
 
 /* ---------- the club ---------- */
@@ -641,7 +1120,7 @@ async function loadSent() {
         (s.blocklistComplete ? "" :
           '<div style="font-size:12.5px;color:#B4541E">the unsubscribe list was ' +
           "only partly readable for this one</div>") +
-        "</td><td>" + (s.audience === "members" ? "the club" : "a pasted list") +
+        "</td><td>" + esc(AUDIENCE_NAME[s.audience] || s.audience) +
         "</td><td class=\"num\">" + s.sent + " of " + s.total + " " + state +
         "</td><td class=\"num mail\">" + esc(s.by || "") +
         "</td><td class=\"num\" style=\"color:#9AA2BC;font-size:13px\">" +
@@ -670,7 +1149,7 @@ function audience() {
 
 Array.prototype.forEach.call(document.querySelectorAll('input[name="aud"]'), function (r) {
   r.addEventListener("change", function () {
-    show($("custombox"), audience() === "custom");
+    show($("custombox"), audience() !== "members");
     updateSendButton();
   });
 });
@@ -689,7 +1168,7 @@ function draft() {
 function updateSendButton() {
   var d = draft();
   var ready = d.subject.trim() && d.body.trim();
-  if (d.audience === "custom") ready = ready && d.addresses.trim();
+  if (d.audience !== "members") ready = ready && d.addresses.trim();
   else ready = ready && CLUB && CLUB.counts && CLUB.counts.mayEmail > 0;
 
   /* The lock is enforced on the server; this only makes it visible, so
@@ -740,6 +1219,8 @@ $("sendbtn").addEventListener("click", async function () {
      subject, which are the two things people get wrong. */
   var who = d.audience === "members"
     ? plural((CLUB && CLUB.counts.mayEmail) || 0, "member") + " of the club"
+    : d.audience === "waiting"
+    ? "the waiting-list addresses you pasted in"
     : "the addresses you pasted in";
   if (!confirm("Send “" + d.subject.trim() + "” to " + who + "?\n\n" +
                "This cannot be undone. An email is gone the moment it leaves.")) return;

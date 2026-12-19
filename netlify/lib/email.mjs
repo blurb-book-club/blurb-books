@@ -177,7 +177,7 @@ export function buildEmail({ subject, preheader, body, greeting, footerReason, u
              font-family:${B.font};font-size:12px;line-height:1.6;color:#8A7F75;
              border-top:1px solid ${esc(B.rule)};">
       <div><strong style="color:${esc(B.body)};">${esc(B.name)}</strong></div>
-      <div>${esc(B.origin)} &middot; a free book club, nothing for sale</div>
+      <div>${esc(B.origin)}</div>
       <div style="padding-top:9px;">
         ${esc(footerReason)}
         <a href="${esc(unsubUrl)}" style="color:#8A7F75;">Unsubscribe</a>
@@ -206,4 +206,19 @@ export const FOOTER_REASON = {
   waiting: "You are getting this because you left your address at "
          + "blurb-books.com and asked to be told when the club was live.",
   custom:  "You are getting this because you gave Blurb your address.",
+
+  /* The welcome email. It names the account rather than a mailing
+     list, because that is what prompted it -- somebody who did not
+     tick the box still gets this one, and telling them they asked for
+     book recommendations would not be true. */
+  welcome: "You are getting this because you have just joined Blurb at "
+         + "blurb-books.com. It is the only automatic email Blurb sends.",
+
+  /* Sent by Supabase, not by this console -- but it is rendered here so
+     that it looks like Blurb, and this line does a job no other footer
+     does: it tells somebody who did not sign up why they are holding
+     an email from a book club. */
+  confirm: "You are getting this because this address was used to join Blurb "
+         + "at blurb-books.com. If that was not you, ignore it \u2014 no account "
+         + "is created until the link above is used.",
 };

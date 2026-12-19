@@ -17,6 +17,11 @@
 #   SUPABASE_SECRET_KEY   sb_secret_...     (Supabase → API keys)
 #   BREVO_API_KEY         xkeysib-...       (Brevo → SMTP & API)
 #   UNSUB_SECRET          any long random string, see netlify/lib/club.mjs
+#   WELCOME_SECRET        any long random string. Supabase sends it back
+#                                    in the x-blurb-secret header of the
+#                                    database webhook that fires the welcome
+#                                    email. Without it welcome.mjs sends
+#                                    nothing at all.
 #   SENDING               on      <- ONLY when ready to launch. While this
 #                                    is absent, nothing can send: see
 #                                    sendingEnabled() in netlify/lib/club.mjs
@@ -31,6 +36,15 @@
 [build]
   publish    = "."
   functions  = "netlify/functions"
+
+# The site lived at /preview while it was being built, and that address
+# was handed out -- in deploy previews, in messages, in browser history.
+# It now redirects rather than 404s, because a dead link to your own
+# homepage is the worst kind.
+[[redirects]]
+  from = "/preview/*"
+  to   = "/"
+  status = 301
 
 [functions]
   node_bundler = "esbuild"
