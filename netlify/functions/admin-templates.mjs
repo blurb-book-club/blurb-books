@@ -1,11 +1,28 @@
 /* ===================================================================
-   admin-templates.mjs — the words of the emails nobody presses send on.
+   admin-templates.mjs — every email Blurb has words for.
 
-   Two of Blurb's emails are not written at the moment they go out: the
-   welcome, which a webhook fires when somebody joins, and the
-   confirmation, which Supabase sends because only Supabase can mint
-   the link inside it. Both still have to be written by a person, and
-   this is how the console reaches them.
+   Blurb sends three kinds of email and the difference between them is
+   not cosmetic, so this file keeps it:
+
+     the three BUILT-IN ones, whose behaviour is code. Supabase sends
+     the confirmation because only Supabase can mint the link inside
+     it. A database webhook sends the welcome because welcome.mjs
+     exists. The announcement waits for a person. None of that can be
+     described by a row in a table, so it is described here.
+
+     the ones STEFAN ADDS, which are words, a name and an audience.
+     February's book, an author interview, a note about a change to
+     the club. Nothing about those is code, and needing a pull request
+     to add one is how a console stops being used.
+
+   Both arrive in one list, because the useful question in the Emails
+   tab is "what does Blurb send" and an answer that leaves half of them
+   out is not an answer.
+
+   What the plus button CANNOT do is make an email send itself. An
+   automatic email is a trigger, a schedule and an audience query, not
+   a name -- so everything added here is kind 'manual', and the console
+   says so rather than implying otherwise.
 
    public.email_templates has row level security on and no policies at
    all, so the key a browser carries cannot read or write it. That is
@@ -16,49 +33,96 @@
 
 import { json, readJson, requireAdmin, rest } from "../lib/club.mjs";
 
-/* The emails this console knows about, and the truth about who sends
-   each one. Listed here rather than inferred from the table, because
-   the interesting part -- that Blurb does not send the confirmation --
-   is not something a row can tell you. */
-export const CAMPAIGNS = [
+/* The emails whose behaviour is code, and the truth about who sends
+   each one. Listed here rather than read from the table, because the
+   interesting part -- that Blurb does not send the confirmation -- is
+   not something a row can tell you. */
+export const BUILTIN = [
   {
     key: "live",
     name: "Blurb is live",
     sentBy: "you",
+    kind: "manual",
     when: "Once, by hand, from the Write tab",
     editable: true,
     /* Editable although nothing sends it automatically. It is written
        weeks before it goes out, by two people, and the alternative was
        a draft living in one browser's local storage. */
     note: "The announcement to the waiting list. Written here, then opened in the "
-        + "Write tab when it is time to send it \u2014 a person still presses send.",
+        + "Write tab when it is time to send it — a person still presses send.",
     audience: "waiting",
   },
   {
     key: "welcome",
     name: "Welcome",
     sentBy: "automatic",
+    kind: "automatic",
     when: "When somebody joins the club",
     editable: true,
     note: "Sent by Blurb, to one person, the moment their shelf is created. "
         + "Nobody presses send, so these are the words that go out until "
         + "somebody changes them here.",
+    audience: "welcome",
   },
   {
     key: "confirm",
     name: "Confirm your email address",
     sentBy: "supabase",
+    kind: "external",
     when: "When somebody signs up, before they are let in",
     editable: true,
     note: "Supabase sends this one, because only Supabase can make the link "
         + "inside it. Written here so it looks like Blurb; copy the HTML into "
         + "Supabase → Authentication → Email Templates → Confirm signup.",
+    audience: "confirm",
   },
 ];
+
+const BUILTIN_KEYS = new Set(BUILTIN.map((c) => c.key));
 
 const FIELDS = ["subject", "preheader", "greeting", "body"];
 
 const LIMITS = { subject: 140, preheader: 160, greeting: 60, body: 20000 };
+
+/* The audiences a person may choose for an email they add. These are
+   FOOTER_REASON's keys in netlify/lib/email.mjs, and that is the whole
+   constraint: a name not in this list renders an email with no consent
+   sentence in the footer. 'welcome' and 'confirm' are absent on
+   purpose -- they describe two specific automatic emails and would be
+   a lie on anything else. */
+const AUDIENCES = ["members", "waiting", "custom"];
+
+/* A name becomes a key, because code has to be able to ask for a row by
+   name and "February's book!" is not something to put in a URL. The
+   shape is forced by the check constraint in 004: a letter, then
+   letters, digits and underscores, 2 to 41 characters. */
+function slugify(name) {
+  const base = String(name || "")
+    .toLowerCase()
+    .replace(/['’]/g, "")       // don't turn "February's" into "february_s"
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 41);
+  if (!base || !/^[a-z]/.test(base)) return "email_" + base.replace(/^_+/, "");
+  return base.length < 2 ? base + "_1" : base;
+}
+
+/* A row somebody added, described the way the console expects. */
+function fromRow(row) {
+  return {
+    key: row.key,
+    name: row.name || row.key,
+    sentBy: "you",
+    kind: row.kind || "manual",
+    when: "When you send it, from the Write tab",
+    editable: true,
+    note: row.note || "Written here, then opened in the Write tab when it is time "
+                    + "to send it — a person still presses send.",
+    audience: AUDIENCES.includes(row.audience) ? row.audience : "custom",
+    added: true,
+    template: row,
+  };
+}
 
 export default async (request) => {
   const gate = await requireAdmin(request);
@@ -66,11 +130,26 @@ export default async (request) => {
 
   /* ---------- reading ---------- */
   if (request.method === "GET") {
-    const rows = await rest.select("email_templates", "?select=*");
+    const rows = await rest.select("email_templates", "?select=*&archived_at=is.null");
+
     const byKey = {};
     for (const r of rows || []) byKey[r.key] = r;
+
+    /* The three whose behaviour is code first, in their own order, then
+       everything added, newest last so the list does not reshuffle
+       itself every time somebody writes one. */
+    const added = (rows || [])
+      .filter((r) => !BUILTIN_KEYS.has(r.key))
+      .sort((a, b) => String(a.created_at || a.updated_at || "")
+                        .localeCompare(String(b.created_at || b.updated_at || "")))
+      .map(fromRow);
+
     return json({
-      campaigns: CAMPAIGNS.map((c) => ({ ...c, template: byKey[c.key] || null })),
+      campaigns: [
+        ...BUILTIN.map((c) => ({ ...c, template: byKey[c.key] || null })),
+        ...added,
+      ],
+      audiences: AUDIENCES,
       /* So the console can say whether the welcome would actually go
          out, rather than only that its words exist. */
       welcomeWired: !!process.env.WELCOME_SECRET,
@@ -79,12 +158,95 @@ export default async (request) => {
 
   if (request.method !== "POST") return json({ error: "GET or POST" }, 405);
 
-  /* ---------- writing ---------- */
   const input = await readJson(request);
+  const action = String(input.action || "save");
+
+  /* ---------- adding one ---------- */
+  if (action === "create") {
+    const name = String(input.name || "").trim();
+    if (name.length < 1 || name.length > 60) {
+      return json({ error: "Give it a name, up to 60 characters." }, 400);
+    }
+
+    const audience = String(input.audience || "");
+    if (!AUDIENCES.includes(audience)) {
+      return json({ error: "Choose who it is for." }, 400);
+    }
+
+    /* A key that collides with a built-in would quietly take over an
+       email whose behaviour is code -- a row called 'welcome' would
+       become the words a webhook sends. Refused outright rather than
+       renamed, because the person meant something else by it. */
+    let key = slugify(name);
+    if (BUILTIN_KEYS.has(key)) {
+      return json({
+        error: `"${name}" is the name of one of Blurb's built-in emails. Call this one something else.`,
+      }, 400);
+    }
+
+    /* Archived rows still hold the key, so this checks every row rather
+       than only the live ones. Two Februarys deserve two keys. */
+    const taken = new Set(
+      ((await rest.select("email_templates", "?select=key")) || []).map((r) => r.key),
+    );
+    if (taken.has(key)) {
+      let n = 2;
+      while (taken.has(`${key}_${n}`) && n < 50) n += 1;
+      key = `${key}_${n}`;
+    }
+
+    /* Created with placeholder words rather than empty ones, because
+       subject and body are NOT NULL in 004 and an email with nothing in
+       it is not a thing worth storing. The console opens the editor on
+       it straight away. */
+    const row = {
+      key,
+      name,
+      audience,
+      kind: "manual",
+      note: null,
+      subject: name,
+      preheader: null,
+      greeting: "Hello,",
+      body: "Write this one before you send it.",
+      created_by: gate.user.id,
+      updated_by: gate.user.id,
+      updated_at: new Date().toISOString(),
+    };
+
+    const saved = await rest.insert("email_templates", row);
+    return json({ ok: true, created: fromRow((saved && saved[0]) || row) });
+  }
+
+  /* ---------- taking one out of the list ---------- */
+  if (action === "archive" || action === "unarchive") {
+    const key = String(input.key || "");
+    if (BUILTIN_KEYS.has(key)) {
+      return json({ error: "Blurb's built-in emails stay in the list." }, 400);
+    }
+    const at = action === "archive" ? new Date().toISOString() : null;
+    await rest.update("email_templates", `?key=eq.${encodeURIComponent(key)}`,
+                      { archived_at: at });
+    return json({ ok: true });
+  }
+
+  if (action !== "save") return json({ error: "unknown action" }, 400);
+
+  /* ---------- writing the words ---------- */
   const key = String(input.key || "");
 
-  const campaign = CAMPAIGNS.find((c) => c.key === key);
-  if (!campaign || !campaign.editable) {
+  const builtin = BUILTIN.find((c) => c.key === key);
+  if (!builtin) {
+    /* Not a built-in, so it has to be a row that already exists. This
+       is what stops a save creating an email: adding one is its own
+       action, with a name and an audience, and a typo in a key should
+       not quietly become a fourth campaign nobody meant to make. */
+    const rows = await rest.select(
+      "email_templates", `?select=key&key=eq.${encodeURIComponent(key)}&limit=1`);
+    if (!rows || !rows.length) {
+      return json({ error: "that is not an email this console keeps words for" }, 400);
+    }
+  } else if (!builtin.editable) {
     return json({ error: "that is not an email this console keeps words for" }, 400);
   }
 
@@ -99,6 +261,25 @@ export default async (request) => {
 
   if (!patch.subject) return json({ error: "An email needs a subject." }, 400);
   if (!patch.body)    return json({ error: "An email needs something in it." }, 400);
+
+  /* An email somebody added can be renamed and re-aimed from the
+     editor. A built-in cannot: its name and audience are code, and the
+     row's columns are ignored for those keys. */
+  if (!builtin) {
+    if (input.name != null) {
+      const name = String(input.name).trim();
+      if (name.length < 1 || name.length > 60) {
+        return json({ error: "Give it a name, up to 60 characters." }, 400);
+      }
+      patch.name = name;
+    }
+    if (input.audience != null) {
+      if (!AUDIENCES.includes(String(input.audience))) {
+        return json({ error: "Choose who it is for." }, 400);
+      }
+      patch.audience = String(input.audience);
+    }
+  }
 
   /* The confirmation email is worthless without Supabase's own
      placeholder: the link is the only reason it exists. Refusing here
