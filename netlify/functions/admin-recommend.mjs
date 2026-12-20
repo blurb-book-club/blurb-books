@@ -41,7 +41,10 @@ export default async (request) => {
     .split(/\n{2,}/)
     .some((chunk) => BOOKS_MARKER.test(chunk.trim()));
 
-  const { members, blockComplete } = await audience();
+  /* needBlocklist:false — this is a preview, so a missing BREVO_API_KEY
+     must not blank out everybody's books. The console says separately
+     that the unsubscribe check did not run; see audience(). */
+  const { members, blockComplete } = await audience({ needBlocklist: false });
 
   /* Scored one at a time rather than in parallel. The catalogue is
      loaded once into the engine's module state by the first call and
@@ -60,6 +63,7 @@ export default async (request) => {
       address: m.address,
       wouldSend: m.ok,
       why: m.why,
+      blocklistUnknown: Boolean(m.blocklistUnknown),
       genres: Array.isArray(m.shelf.genres) ? m.shelf.genres : [],
       authors: Array.isArray(m.shelf.fav_authors) ? m.shelf.fav_authors : [],
       books: [],

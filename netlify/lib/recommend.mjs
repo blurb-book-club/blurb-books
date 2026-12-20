@@ -49,7 +49,26 @@ const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
  * due, one sending, two without a reader card" is a useful thing to be
  * able to see, and a filtered list that quietly returns one row is not.
  */
-export async function audience() {
+/**
+ * @param {object}  [opts]
+ * @param {boolean} [opts.needBlocklist] true for a real send, false for a preview.
+ *
+ * The real sender cannot proceed without the unsubscribe list: emailing
+ * somebody who has asked you to stop is the one mistake here that cannot
+ * be taken back, and an unreadable list means we do not know. So it
+ * refuses, and every member comes back unsendable.
+ *
+ * The dry run is the opposite case. It sends nothing, and it exists to
+ * be useful BEFORE the sending machinery is wired up -- which is exactly
+ * when BREVO_API_KEY is most likely to be missing. Blanking out
+ * everybody's picks at that moment makes the one tool that could have
+ * shown you the engine working show you nothing instead.
+ *
+ * So the check is skipped there, and each member is marked
+ * blocklistUnknown so the console can say plainly that this one
+ * condition has not been tested rather than implying it passed.
+ */
+export async function audience({ needBlocklist = true } = {}) {
   const due = await rest.select(
     "shelves",
     "?select=user_id,name,username,genres,fav_authors,rec_book,items,joined"
@@ -81,8 +100,12 @@ export async function audience() {
        whose account cannot even be read would be a lie. */
     if (!address) return verdict("no address on the account yet");
     if (UNREACHABLE.test(address)) return verdict("a test address");
-    if (!block.complete) return verdict("the unsubscribe list could not be read");
-    if (block.set.has(address.toLowerCase())) return verdict("has unsubscribed");
+    if (!block.complete && needBlocklist) {
+      return verdict("the unsubscribe list could not be read");
+    }
+    if (block.complete && block.set.has(address.toLowerCase())) {
+      return verdict("has unsubscribed");
+    }
 
     /* The two conditions you asked for, and they are not the same
        condition. A filled-in reader card says what they like; it does
@@ -91,7 +114,12 @@ export async function audience() {
     if (!optedIn.has(shelf.user_id)) return verdict("did not tick the box for recommendations");
     if (!cardComplete(shelf)) return verdict("reader card has no authors or no genres");
 
-    return { shelf, address, ok: true, why: "" };
+    return {
+      shelf, address, ok: true, why: "",
+      /* True only in a preview that skipped the check. The sender never
+         produces this, because it never gets past the branch above. */
+      blocklistUnknown: !block.complete,
+    };
   });
 
   return { members, blockComplete: block.complete };

@@ -1068,8 +1068,15 @@ function dryHtml(d) {
            + 'recommend nothing. Nothing would be sent.</p>');
   }
   if (!d.blocklistComplete) {
-    out.push('<p class="empty">The unsubscribe list could not be read, so nothing '
-           + 'would be sent \u2014 not knowing who has unsubscribed is not a reason to guess.</p>');
+    /* Said as a caveat, not a refusal. The books below are real; the one
+       thing not checked is whether any of these people have since
+       unsubscribed, which is read from Brevo rather than from Blurb's
+       own database. The real send refuses outright in this situation --
+       a preview has no reason to. */
+    out.push('<p class="empty">The unsubscribe list could not be read, so the names '
+           + 'below have <b>not</b> been checked against it \u2014 <code>BREVO_API_KEY</code> '
+           + 'is missing from Netlify. The books are real. A real send would refuse '
+           + 'until this is fixed.</p>');
   }
 
   out.push('<p class="sub">Sent about ' + d.rules.dueAfterHours + ' hours after somebody joins, '
@@ -1096,7 +1103,9 @@ function dryHtml(d) {
       continue;
     }
     out.push('<p style="margin:16px 0 0">' + head + ' <span class="sub">\u2014 '
-           + esc(p.address) + '</span></p>');
+           + esc(p.address)
+           + (p.blocklistUnknown ? ' \u00b7 unsubscribe not checked' : '')
+           + '</span></p>');
     var rows = [];
     for (var j = 0; j < p.books.length; j++) {
       var b = p.books[j];
