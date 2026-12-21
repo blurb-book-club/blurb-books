@@ -734,11 +734,20 @@
 <footer class="foot">
   <div class="wrap">
     <span class="copyline">BLURB. Book Club</span>
-    <!-- TODO: swap this href for the real Instagram handle, e.g.
-         https://instagram.com/blurbbookclub — it is the only place the
-         account is named, so one edit here changes the whole site. -->
-    <a class="iglink" href="https://instagram.com/" target="_blank" rel="noopener noreferrer"
-       aria-label="Blurb on Instagram (link not set yet)" title="Instagram">
+    <!-- The Instagram mark, taken out until there is an account behind it.
+
+         It pointed at https://instagram.com/ -- not a handle, Instagram's
+         own front door -- so anybody clicking it on launch day landed
+         nowhere and learned the club does not quite exist yet. A missing
+         icon says nothing; a broken one says something wrong.
+
+         Commented rather than deleted: the only thing it needs is the
+         real handle. Put it back by uncommenting and replacing the href.
+         The .iglink rules are still in style.css, untouched, so it will
+         look right the moment it returns.
+
+    <a class="iglink" href="https://instagram.com/blurbbookclub" target="_blank" rel="noopener noreferrer"
+       aria-label="Blurb on Instagram" title="Instagram">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
         <rect x="2.4" y="2.4" width="19.2" height="19.2" rx="5.4"
               fill="none" stroke="currentColor" stroke-width="2"/>
@@ -746,6 +755,7 @@
         <circle cx="17.4" cy="6.6" r="1.45" fill="currentColor"/>
       </svg>
     </a>
+    -->
   </div>
 </footer>
 
