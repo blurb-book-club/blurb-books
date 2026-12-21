@@ -98,8 +98,37 @@ export function parseBody(text) {
 
     if (BOOKS_MARKER.test(chunk)) { blocks.push({ type: "books" }); continue; }
 
-    const link = chunk.match(/^\[([^\]]{1,60})\]\((https:\/\/[^\s)]+)\)$/);
-    if (link) { button = { label: link[1], url: link[2] }; continue; }
+    /* A button is a block like any other, so it renders where it was
+       written.
+
+       It used to be a single variable: every [Label](https://…) line
+       overwrote the last and the lot were dropped from the body, then
+       one button was drawn at the very bottom. An announcement with a
+       call to action after each section lost four of its five, and the
+       four that vanished left no trace in the HTML at all -- which is
+       why it looked like the text had simply not saved.
+
+       `button` is still returned, because something may yet want to
+       know whether a body has one, but nothing renders from it now. */
+    /* https, or a Supabase placeholder.
+
+       The confirmation email's whole purpose is the link inside it, and
+       only Supabase can mint one -- so it is written as
+       [Confirm your email]({{ .ConfirmationURL }}). That is not an
+       https URL, the pattern rejected it, and the email rendered the
+       raw markdown as a paragraph: a confirmation mail with no button
+       and no way in. Nobody saw it because confirmation has never been
+       switched on.
+
+       Deliberately narrow. Anything that is not https or a {{ … }}
+       placeholder stays a paragraph, because an http link in an email
+       is a downgrade attack and a relative one goes nowhere. */
+    const link = chunk.match(/^\[([^\]]{1,60})\]\((https:\/\/[^\s)]+|\{\{[^}]{1,60}\}\})\)$/);
+    if (link) {
+      button = { label: link[1], url: link[2] };
+      blocks.push({ type: "button", label: link[1], url: link[2] });
+      continue;
+    }
 
     if (chunk.startsWith("## ")) {
       blocks.push({ type: "heading", text: chunk.slice(3).trim() });
@@ -164,6 +193,22 @@ function renderBooks(books, B) {
                  width="100%" style="padding-top:6px;">${rows}</table>`;
 }
 
+/* One call to action, drawn as a table because Outlook renders through
+   Word and will not colour a padded anchor. Pulled out of buildEmail so
+   that every button in a body is identical to every other. */
+function renderButton(label, url, B) {
+  return `
+      <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="padding-top:24px;">
+        <tr><td bgcolor="${esc(B.brandColor)}" style="border-radius:8px;">
+          <a href="${esc(url)}"
+             style="display:inline-block;padding:13px 26px;font-family:${B.font};
+                    font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">
+            ${esc(label)}
+          </a>
+        </td></tr>
+      </table>`;
+}
+
 /* ---------- the email ---------- */
 
 export function buildEmail({ subject, preheader, body, greeting, footerReason, unsubUrl, books }) {
@@ -177,6 +222,8 @@ export function buildEmail({ subject, preheader, body, greeting, footerReason, u
        in their own draft teaches them it is broken when it is not. */
     if (b.type === "books") return renderBooks(books, B);
 
+    if (b.type === "button") return renderButton(b.label, b.url, B);
+
     if (b.type === "heading") {
       return `<div style="font-family:${B.font};font-size:18px;font-weight:800;`
            + `color:${esc(B.inkDeep)};padding-top:22px;">${esc(b.text)}</div>`;
@@ -186,16 +233,11 @@ export function buildEmail({ subject, preheader, body, greeting, footerReason, u
          + `padding-top:14px;">${withBreaks}</div>`;
   }).join("");
 
-  const buttonHtml = button ? `
-      <table cellpadding="0" cellspacing="0" border="0" role="presentation" style="padding-top:24px;">
-        <tr><td bgcolor="${esc(B.brandColor)}" style="border-radius:8px;">
-          <a href="${esc(button.url)}"
-             style="display:inline-block;padding:13px 26px;font-family:${B.font};
-                    font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">
-            ${esc(button.label)}
-          </a>
-        </td></tr>
-      </table>` : "";
+  /* `button` is still returned by parseBody so a caller can ask whether
+     a body has one. Nothing renders from it here any more: the blocks
+     above draw each button in place, and drawing it again at the end
+     would put a sixth button under an email that asked for five. */
+  void button;
 
   const html = `<!doctype html>
 <html lang="en">
@@ -237,7 +279,7 @@ export function buildEmail({ subject, preheader, body, greeting, footerReason, u
       </div>
 
       ${rendered}
-      ${buttonHtml}
+
 
     </td></tr>
 
