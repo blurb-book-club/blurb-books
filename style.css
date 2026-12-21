@@ -191,6 +191,19 @@ a{color:var(--ink)}
 /* The headline is the loudest thing on the page; the badge is a mark beside it,
    not a second headline — hence the size gap between the two. */
 .hero .h1{font-size:clamp(2rem,5.2vw,3.1rem)}
+/* A little air under the hero's pair of buttons.
+
+   Worth a rule of its own rather than widening the .stack gap above it:
+   that gap also sets the space between the heading and the lede, and
+   those two belong close together. This only moves what is below the
+   buttons.
+
+   It matters more than the number suggests, because .btn is a drawn
+   blob -- an SVG silhouette stretched to its box -- so the ink reaches
+   nearer the edge than a rounded rectangle would, and the same gap
+   reads tighter. */
+.hero .row{margin-block-end:10px}
+
 .hero .badge{justify-self:center}
 .hero .badge img{width:min(360px,58vw);height:auto;display:block}
 @media (max-width:760px){ .hero{grid-template-columns:1fr} .hero .badge{order:-1} }
