@@ -290,15 +290,77 @@ You get a shelf. You put books on it and say what you honestly thought — three
     <section id="v-emails" hidden>
       <div class="card">
         <h2>Every email Blurb sends</h2>
-        <p class="sub">Three, and only one of them is sent from this console by a
-          person. The other two go out on their own, which is why their words live
-          here instead of in somebody’s drafts.</p>
+        <p class="sub">Three are built in: Blurb sends the welcome on its own, Supabase
+          sends the confirmation, and the announcement waits for you. Everything below
+          those is one you added. Each one keeps its words here, so a typo is a save
+          rather than a deploy.</p>
         <div id="camplist"><p class="empty"><span class="spin"></span>Reading…</p></div>
+        <div class="row" style="margin-top:15px">
+          <button class="ghost" id="campnew">+ Add an email</button>
+        </div>
+      </div>
+
+      <div class="card" id="campadd" hidden>
+        <h2>A new email</h2>
+        <p class="sub">A name and who it is for. You write the words next and send it
+          yourself from the Write tab — adding one here gives Blurb somewhere to keep
+          the words, not a reason to send them. Nothing added here ever sends itself.</p>
+
+        <label for="newname">What is it called?</label>
+        <input id="newname" type="text" maxlength="60" placeholder="February&rsquo;s book">
+        <p class="sub">Only you and your collaborator see this name. The subject line is
+          a separate thing, written next.</p>
+
+        <label>Who is it for?</label>
+        <p class="sub">This does not choose the addresses — you still do that in the
+          Write tab. It chooses the sentence in the footer that explains why the email
+          arrived, and that sentence has to be true.</p>
+
+        <label class="pick">
+          <input type="radio" name="newaud" value="members" checked>
+          <b>The club</b>
+          <div class="sub">Members who ticked the box for book recommendations.</div>
+        </label>
+
+        <label class="pick">
+          <input type="radio" name="newaud" value="waiting">
+          <b>The waiting list</b>
+          <div class="sub">They asked to hear that Blurb was live and agreed to nothing
+            else. Use this only for something they would count as that.</div>
+        </label>
+
+        <label class="pick">
+          <input type="radio" name="newaud" value="custom">
+          <b>Other addresses I paste in</b>
+          <div class="sub">The footer can only say they gave Blurb their address,
+            because that is all it knows.</div>
+        </label>
+
+        <div class="row">
+          <button id="newmake">Add it</button>
+          <button class="ghost" id="newcancel">Never mind</button>
+          <span class="sub" id="newmsg"></span>
+        </div>
       </div>
 
       <div class="card" id="campedit" hidden>
         <h2 id="campname">—</h2>
         <p class="sub" id="campnote"></p>
+
+        <div id="campown" hidden>
+          <div class="grid2">
+            <div>
+              <label for="tname">What it is called</label>
+              <input id="tname" type="text" maxlength="60">
+            </div>
+            <div>
+              <label for="taud">Who it is for</label>
+              <div class="row" id="taudrow" style="margin-top:0"></div>
+            </div>
+          </div>
+          <p class="sub">A built-in email cannot be renamed or re-aimed here, because
+            what it is and who gets it are decided by code. This one can.</p>
+        </div>
 
         <label for="tsubject">Subject</label>
         <input id="tsubject" type="text" maxlength="140">
@@ -323,12 +385,20 @@ You get a shelf. You put books on it and say what you honestly thought — three
           <button class="ghost" id="tpreview">See it</button>
           <button class="ghost" id="tcopy" hidden>Copy the HTML for Supabase</button>
           <button class="ghost" id="topen" hidden>Open it in the Write tab</button>
+          <button class="ghost" id="tarchive" hidden>Take it out of the list</button>
+          <button class="ghost" id="tdry" hidden>Who would get this?</button>
           <span class="sub" id="tmsg"></span>
         </div>
 
         <iframe id="tframe" title="The email" sandbox="" hidden
                 style="width:100%;height:560px;border:1px solid var(--rule);
                        border-radius:11px;background:#fff;margin-top:14px"></iframe>
+
+        <!-- The dry run. Only the recommendation email has one, because it
+             is the only email whose contents are different for every
+             person who gets it: for the others, the preview above IS what
+             arrives. -->
+        <div id="dryout" hidden style="margin-top:16px"></div>
       </div>
     </section>
 
@@ -626,7 +696,7 @@ Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (tab) {
    Supabase’s -- written here so it looks like Blurb, then carried
    across by hand, because only Supabase can make the link in it. */
 
-var CAMPAIGNS = null, CAMPKEY = null, WELCOME_WIRED = false;
+var CAMPAIGNS = null, CAMPKEY = null;
 
 var SENT_BY = {
   you:      { label: "you, by hand",      cls: "" },
@@ -639,7 +709,6 @@ async function loadCampaigns() {
   try {
     var r = await call("admin-templates");
     CAMPAIGNS = r.campaigns || [];
-    WELCOME_WIRED = !!r.welcomeWired;
   } catch (err) {
     CAMPAIGNS = null;
     $("camplist").innerHTML = '<p class="empty">' + esc(err.message) + "</p>";
@@ -650,15 +719,37 @@ async function loadCampaigns() {
 
 /* What each one's state actually is, in a sentence rather than a
    green dot. "Ready" on a thing that cannot send would be a lie. */
+/* What the chip under each row says.
+   Keyed on kind rather than on the key itself, because the list is no
+   longer a fixed three: an email somebody adds this afternoon has to
+   get an honest status without this function being edited.
+
+   "Saved" and "sent" are deliberately never the same word. Only the
+   automatic one can claim to be live, and only once the thing that
+   fires it actually exists. */
 function campState(c) {
   if (!c.template) return { text: "no words saved yet", cls: "no" };
-  /* Saved words are not a sent email. This one waits for a person. */
-  if (c.key === "live") return { text: "saved \u2014 send it from the Write tab", cls: "" };
-  if (c.key === "confirm") return { text: "paste it into Supabase to use it", cls: "" };
+
+  if (c.kind === "external") return { text: "paste it into Supabase to use it", cls: "" };
+
+  if (c.kind === "manual") {
+    return { text: "saved \u2014 send it from the Write tab", cls: "" };
+  }
+
+  /* automatic: the only kind that goes out without anybody watching,
+     so the only kind whose status depends on the machinery being on.
+
+     c.wired is the server's answer to "does the thing that sends this
+     actually exist". Written words on an automatic email look finished,
+     and an email that silently never sends is the worst thing this
+     console could hide -- nobody is waiting for it to arrive. */
   if (ME && ME.sending === false) return { text: "written, but sending is off", cls: "no" };
-  if (!WELCOME_WIRED) return { text: "written, but WELCOME_SECRET is not set", cls: "no" };
-  return { text: "live \u2014 goes out when somebody joins", cls: "ok" };
+  if (c.wired === false) {
+    return { text: "written, but " + (c.notWired || "nothing sends it yet"), cls: "no" };
+  }
+  return { text: "live \u2014 " + (c.when || "").toLowerCase(), cls: "ok" };
 }
+
 
 function paintCampaigns() {
   $("camplist").innerHTML = CAMPAIGNS.map(function (c) {
@@ -667,11 +758,15 @@ function paintCampaigns() {
     return '<div class="pick" style="cursor:' + (c.editable ? "pointer" : "default") + '"' +
       (c.editable ? ' data-camp="' + esc(c.key) + '"' : "") + ">" +
       "<b>" + esc(c.name) + "</b>" +
-      '<div class="sub">' + esc(c.when) + " \u00b7 sent by " + esc(by.label) + "</div>" +
+      '<div class="sub">' + esc(c.when) + " \u00b7 sent by " + esc(by.label) +
+        (c.added && AUDIENCE_NAME[c.audience]
+          ? " \u00b7 for " + esc(AUDIENCE_NAME[c.audience]) : "") + "</div>" +
       '<div class="sub">' + esc(c.note) + "</div>" +
       '<div style="margin-top:7px"><span class="chip ' + st.cls + '">' +
         esc(st.text) + "</span>" +
-      (c.editable ? ' <span class="sub">\u2014 click to write it</span>' : "") +
+      (c.editable
+        ? ' <span class="sub" style="white-space:nowrap">\u2014 click to write it</span>'
+        : "") +
       "</div></div>";
   }).join("");
 
@@ -696,33 +791,106 @@ function openCampaign(key) {
   var COMPOSE = "Blank line between paragraphs. <code>## </code> starts a heading. "
     + "<code>[Button](https://\u2026)</code> on its own line makes the button.";
   $("camphint").innerHTML =
-      key === "confirm"
+      key === "recommend"
+    ? COMPOSE + " Put <code>{{books}}</code> on a line of its own where the books "
+      + "should go \u2014 everything above it and below it is yours, and the middle "
+      + "is different for every member. <code>{{name}}</code> becomes their name. "
+      + "The preview shows three real books so you can see what you are writing around."
+    : c.kind === "external"
     ? "Keep <code>{{ .ConfirmationURL }}</code> exactly as it is \u2014 it is where "
       + "Supabase puts the link, and the email does nothing without it."
-    : key === "live"
+    : c.kind === "manual"
     ? COMPOSE + " Saving keeps the draft; it sends nothing. When it is time, "
       + "open it in the Write tab, paste the addresses in and send it there."
     : COMPOSE + " <code>{{name}}</code> becomes their name.";
-  show($("tcopy"), key === "confirm");
-  show($("topen"), key === "live");
+
+  /* Copying HTML out is only meaningful for the email Blurb does not
+     send; opening the composer only for the ones a person sends. */
+  show($("tcopy"), c.kind === "external");
+  show($("topen"), c.kind === "manual");
+  show($("tdry"), key === "recommend");
+  show($("dryout"), false);
+
+  /* Name and audience are editable only on the ones somebody added.
+     For the built-in three those two facts are code, and a box offering
+     to change them would be a box that lies. */
+  show($("campown"), !!c.added);
+  show($("tarchive"), !!c.added);
+  if (c.added) {
+    $("tname").value = c.name || "";
+    paintAudPicker(c.audience);
+  }
+
   show($("tframe"), false);
   $("tmsg").textContent = "";
   show($("campedit"), true);
   $("campedit").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+/* The three audiences, and the one place they are named.
+
+   Used by the Emails tab (on the rows somebody added, and in the
+   editor's picker), by the Write tab's history, and validated server
+   side in admin-templates.mjs and admin-send.mjs. A fourth audience is
+   a line here and a line there rather than a conditional in five
+   places -- and it is also a new sentence in FOOTER_REASON, without
+   which the email goes out with no consent line at all. */
+var AUDIENCES = ["members", "waiting", "custom"];
+
+var AUDIENCE_NAME = {
+  members: "the club",
+  waiting: "the waiting list",
+  custom:  "a pasted list",
+};
+
+function paintAudPicker(current) {
+  $("taudrow").innerHTML = AUDIENCES.map(function (a) {
+    return '<label class="sub" style="display:inline-flex;align-items:center;gap:5px;' +
+      'margin-right:12px;cursor:pointer">' +
+      '<input type="radio" name="taud" value="' + esc(a) + '"' +
+      (a === current ? " checked" : "") + ">" + esc(AUDIENCE_NAME[a] || a) + "</label>";
+  }).join("");
+}
+
+function campOf(key) {
+  return (CAMPAIGNS || []).filter(function (x) { return x.key === key; })[0] || null;
+}
+
+/* Which consent sentence the preview and the send should carry.
+
+   For the built-in three this is a property of the email itself: the
+   welcome names the account, the confirmation names the attempt, and
+   the announcement goes to the waiting list -- so each previews with
+   its own sentence rather than one named after its key.
+
+   For an email somebody added it is whatever they chose, read live off
+   the radios so the preview changes as they change their mind. */
+function campAudience() {
+  var c = campOf(CAMPKEY);
+  if (c && c.added) {
+    var picked = document.querySelector('input[name="taud"]:checked');
+    return picked ? picked.value : (c.audience || "custom");
+  }
+  return c ? c.audience : CAMPKEY;
+}
+
 function campDraft() {
-  return {
+  var c = campOf(CAMPKEY);
+  var d = {
     key: CAMPKEY,
-    /* Picks the footer's consent line. The announcement goes to the
-       waiting list, so it previews with the waiting list's sentence
-       rather than one named after itself. */
-    audience: CAMPKEY === "live" ? "waiting" : CAMPKEY,
+    audience: campAudience(),
     subject: $("tsubject").value,
     preheader: $("tpreheader").value,
     greeting: $("tgreeting").value,
     body: $("tbody").value,
   };
+  /* Only sent for the ones that own them. The server ignores both on a
+     built-in anyway, but not sending them says the same thing in the
+     one place somebody will read it. */
+  if (c && c.added) {
+    d.name = $("tname").value;
+  }
+  return d;
 }
 
 /* The preview function needs no sign-in and reaches no data, so it is
@@ -771,12 +939,187 @@ $("topen").addEventListener("click", function () {
   $("greeting").value  = d.greeting;
   $("body").value      = d.body;
 
-  var waiting = document.querySelector('input[name="aud"][value="waiting"]');
-  if (waiting) { waiting.checked = true; waiting.dispatchEvent(new Event("change")); }
+  /* Pre-selects the audience this email was written for, so the footer
+     in the composer matches the footer in the preview. It deliberately
+     does not paste the addresses: choosing who an email goes to is the
+     one decision this console never makes for anybody. */
+  var want = campAudience();
+  var radio = document.querySelector('input[name="aud"][value="' + want + '"]');
+  if (radio) { radio.checked = true; radio.dispatchEvent(new Event("change")); }
 
   document.querySelector('.tab[data-view="write"]').click();
-  $("addrs").focus();
+  /* The club needs no addresses typed in, so the cursor belongs on the
+     subject rather than in an empty box the send will not read. */
+  if (want === "members") { $("subject").focus(); } else { $("addrs").focus(); }
 });
+
+/* ---------- adding one ---------- */
+
+$("campnew").addEventListener("click", function () {
+  $("newname").value = "";
+  $("newmsg").textContent = "";
+  var first = document.querySelector('input[name="newaud"][value="members"]');
+  if (first) first.checked = true;
+  show($("campadd"), true);
+  show($("campedit"), false);
+  $("campadd").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("newname").focus();
+});
+
+$("newcancel").addEventListener("click", function () {
+  show($("campadd"), false);
+});
+
+$("newmake").addEventListener("click", async function () {
+  var name = $("newname").value.trim();
+  if (!name) {
+    $("newmsg").textContent = "It needs a name.";
+    $("newname").focus();
+    return;
+  }
+  var picked = document.querySelector('input[name="newaud"]:checked');
+
+  $("newmake").disabled = true;
+  $("newmsg").textContent = "Adding\u2026";
+  try {
+    var r = await call("admin-templates", {
+      body: { action: "create", name: name, audience: picked ? picked.value : "" },
+    });
+    show($("campadd"), false);
+    CAMPAIGNS = null;
+    await loadCampaigns();
+    /* Straight into the editor: an email with a name and no words is
+       not finished, and leaving somebody on the list invites them to
+       think it is. */
+    if (r.created) openCampaign(r.created.key);
+  } catch (err) {
+    $("newmsg").textContent = err.message;
+  }
+  $("newmake").disabled = false;
+});
+
+/* ---------- taking one out ---------- */
+
+$("tarchive").addEventListener("click", async function () {
+  var c = campOf(CAMPKEY);
+  if (!c) return;
+  /* Archived, never deleted: these are the words of mail that may
+     already have gone out in Blurb's name. It leaves the list without
+     leaving the record. */
+  if (!confirm("Take \u201c" + (c.name || c.key) + "\u201d out of the list?\n\n"
+             + "The words are kept, and anything already sent stays in Already sent. "
+             + "It just stops appearing here.")) return;
+
+  $("tarchive").disabled = true;
+  $("tmsg").textContent = "Removing\u2026";
+  try {
+    await call("admin-templates", { body: { action: "archive", key: CAMPKEY } });
+    show($("campedit"), false);
+    CAMPAIGNS = null;
+    await loadCampaigns();
+  } catch (err) {
+    $("tmsg").textContent = err.message;
+  }
+  $("tarchive").disabled = false;
+});
+
+/* ---------- the dry run ----------
+
+   The recommendation email is the only one whose contents are
+   different for every person who gets it, so it is the only one the
+   preview above cannot fully answer for: that preview shows three
+   sample books, not anybody's real five.
+
+   This asks the real question instead -- who is due one, and what
+   would actually be in theirs -- and it has to exist because the
+   sender cannot be tried out. Netlify fires a schedule against the
+   published production deploy only, so without this the first evidence
+   it worked would be an email arriving at a member's address.
+
+   It reaches the same audience code the sender does, and it writes
+   nothing: no claim, no send, no record. Pressing it twice changes as
+   much as pressing it once, which is nothing. */
+$("tdry").addEventListener("click", async function () {
+  $("tdry").disabled = true;
+  $("tmsg").textContent = "asking\u2026";
+  show($("dryout"), true);
+  $("dryout").innerHTML = '<p class="empty"><span class="spin"></span>Working out who is due\u2026</p>';
+  try {
+    var d = await call("admin-recommend");
+    $("tmsg").textContent = "";
+    $("dryout").innerHTML = dryHtml(d);
+  } catch (err) {
+    $("tmsg").textContent = "";
+    $("dryout").innerHTML = '<p class="empty">' + esc(err.message) + "</p>";
+  }
+  $("tdry").disabled = false;
+});
+
+function dryHtml(d) {
+  var out = [];
+
+  /* The things that stop it sending to anybody at all, said before the
+     list, because "nobody is due" and "the catalogue is empty" look
+     identical in a list of nobody. */
+  if (!d.template.written) {
+    out.push('<p class="empty">Nothing is written yet, so nothing would be sent.</p>');
+  } else if (!d.template.hasBooksMarker) {
+    out.push('<p class="empty">There is no <code>{{books}}</code> line, so this would '
+           + 'recommend nothing. Nothing would be sent.</p>');
+  }
+  if (!d.blocklistComplete) {
+    /* Said as a caveat, not a refusal. The books below are real; the one
+       thing not checked is whether any of these people have since
+       unsubscribed, which is read from Brevo rather than from Blurb's
+       own database. The real send refuses outright in this situation --
+       a preview has no reason to. */
+    out.push('<p class="empty">The unsubscribe list could not be read, so the names '
+           + 'below have <b>not</b> been checked against it \u2014 <code>BREVO_API_KEY</code> '
+           + 'is missing from Netlify. The books are real. A real send would refuse '
+           + 'until this is fixed.</p>');
+  }
+
+  out.push('<p class="sub">Sent about ' + d.rules.dueAfterHours + ' hours after somebody joins, '
+         + 'to anyone who has ticked the box for recommendations <b>and</b> filled in a reader '
+         + 'card with both authors and genres. Checked ' + esc(String(d.checkedAt).slice(11, 16))
+         + ' UTC. Nothing was sent.</p>');
+
+  if (!d.people.length) {
+    out.push('<p class="empty">Nobody is due one right now. Anyone who joined in the last '
+           + d.rules.recentDays + ' days and has not had one yet would appear here.</p>');
+    return out.join("");
+  }
+
+  out.push('<p class="sub"><b>' + plural(d.counts.due, "member") + '</b> due, <b>'
+         + d.counts.wouldSend + '</b> would get an email.</p>');
+
+  for (var i = 0; i < d.people.length; i++) {
+    var p = d.people[i];
+    var head = '<b>' + esc(p.name || p.username || "?") + '</b>'
+             + (p.username ? ' <span class="sub">@' + esc(p.username) + '</span>' : "");
+    if (!p.wouldSend) {
+      out.push('<p style="margin:14px 0 0">' + head
+             + ' <span class="sub">\u2014 no email: ' + esc(p.why) + '</span></p>');
+      continue;
+    }
+    out.push('<p style="margin:16px 0 0">' + head + ' <span class="sub">\u2014 '
+           + esc(p.address)
+           + (p.blocklistUnknown ? ' \u00b7 unsubscribe not checked' : '')
+           + '</span></p>');
+    var rows = [];
+    for (var j = 0; j < p.books.length; j++) {
+      var b = p.books[j];
+      /* The signal that produced each book is shown on purpose. When a
+         recommendation reads oddly, "why is this here" is the only
+         question worth being able to answer, and the answer is this. */
+      rows.push('<li>' + esc(b.title) + ' <span class="sub">\u2014 ' + esc(b.author)
+              + '</span><br><span class="sub">' + esc(b.reason || "(no reason \u2014 tell me)")
+              + ' &middot; ' + esc(b.type) + '</span></li>');
+    }
+    out.push('<ul class="sub" style="margin:4px 0 0;padding-left:20px">' + rows.join("") + "</ul>");
+  }
+  return out.join("");
+}
 
 $("tsave").addEventListener("click", async function () {
   var d = campDraft();
@@ -788,9 +1131,11 @@ $("tsave").addEventListener("click", async function () {
   $("tmsg").textContent = "Saving\u2026";
   try {
     await call("admin-templates", { body: d });
+    var c = campOf(CAMPKEY);
     $("tmsg").innerHTML = '<span class="said">Saved.' +
-      (CAMPKEY === "welcome" ? " Everyone who joins from now on gets these words."
-       : CAMPKEY === "live"  ? " Nothing has been sent \u2014 it is a draft until you send it."
+      (!c ? ""
+       : c.kind === "automatic" ? " Everyone who joins from now on gets these words."
+       : c.kind === "manual"    ? " Nothing has been sent \u2014 it is a draft until you send it."
        : "") + "</span>";
     CAMPAIGNS = null;
     await loadCampaigns();
@@ -914,14 +1259,6 @@ $("sentlist").addEventListener("click", function (e) {
 });
 
 /* ---------- writing ---------- */
-
-/* What each audience is called in the history tab. One place, so a
-   fourth one is a line here rather than a conditional in three. */
-var AUDIENCE_NAME = {
-  members: "the club",
-  waiting: "the waiting list",
-  custom:  "a pasted list",
-};
 
 function audience() {
   var picked = document.querySelector('input[name="aud"]:checked');

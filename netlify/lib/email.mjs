@@ -78,7 +78,15 @@ export const sender = { email: BLURB.senderEmail, name: BLURB.senderName };
    anything pasted out of Word arrives carrying Word's HTML, which is
    how a careful email ends up looking broken on a phone. Blank lines
    separate paragraphs. A line starting "## " is a heading. A line of
-   the form [Button text](https://…) becomes the button. */
+   the form [Button text](https://…) becomes the button. A line that is
+   only {{books}} is where a list of books gets built in. */
+
+/* The marker the recommendation email puts in its body to say where the
+   books go. On its own line, like the button, because it is a block and
+   not a word: a reader writing "three books for you {{books}}" means
+   something this cannot do. */
+export const BOOKS_MARKER = /^\{\{\s*books\s*\}\}$/i;
+
 export function parseBody(text) {
   const blocks = [];
   let button = null;
@@ -87,6 +95,8 @@ export function parseBody(text) {
   for (const raw of chunks) {
     const chunk = raw.trim();
     if (!chunk) continue;
+
+    if (BOOKS_MARKER.test(chunk)) { blocks.push({ type: "books" }); continue; }
 
     const link = chunk.match(/^\[([^\]]{1,60})\]\((https:\/\/[^\s)]+)\)$/);
     if (link) { button = { label: link[1], url: link[2] }; continue; }
@@ -102,13 +112,71 @@ export function parseBody(text) {
   return { blocks, button };
 }
 
+/* ---------- the books ----------
+   One row per book: the jacket on the left, the title, the author and
+   the reason on the right. Rendered here rather than by whatever
+   produced the list, for the same reason buildEmail exists at all --
+   the preview and the send must be the same code, or the preview is a
+   preview of nothing.
+
+   A table, not flexbox. Outlook renders through Word.
+
+   Each book is { title, author, coverId, reason }. The reason is the
+   engine's own sentence -- "Readers who love Tolkien also love this" --
+   and it is the whole point: a recommendation nobody can explain is one
+   nobody trusts. */
+function renderBooks(books, B) {
+  const list = Array.isArray(books) ? books.filter(Boolean) : [];
+  if (!list.length) return "";
+
+  const rows = list.map((bk) => {
+    /* Open Library serves these over https and email clients will load
+       them. A book with no jacket gets no <img> rather than a broken
+       one: an image that fails is worse than a row that never had one. */
+    const cover = bk.coverId
+      ? `<img src="https://covers.openlibrary.org/b/id/${esc(String(bk.coverId))}-M.jpg"
+              alt="" width="64"
+              style="display:block;border:0;width:64px;height:auto;border-radius:4px;">`
+      : "";
+
+    return `
+      <tr><td style="padding-top:16px;">
+        <table cellpadding="0" cellspacing="0" border="0" role="presentation" width="100%">
+          <tr>
+            ${cover ? `<td width="80" valign="top" style="padding-right:14px;">${cover}</td>` : ""}
+            <td valign="top">
+              <div style="font-family:${B.font};font-size:15px;font-weight:800;
+                          color:${esc(B.inkDeep)};line-height:1.35;">
+                ${esc(bk.title || "")}
+              </div>
+              ${bk.author ? `<div style="font-family:${B.font};font-size:14px;
+                          color:${esc(B.body)};padding-top:2px;">${esc(bk.author)}</div>` : ""}
+              ${bk.reason ? `<div style="font-family:${B.font};font-size:13px;
+                          color:#8A7F75;padding-top:5px;line-height:1.5;">
+                          ${esc(bk.reason)}</div>` : ""}
+            </td>
+          </tr>
+        </table>
+      </td></tr>`;
+  }).join("");
+
+  return `<table cellpadding="0" cellspacing="0" border="0" role="presentation"
+                 width="100%" style="padding-top:6px;">${rows}</table>`;
+}
+
 /* ---------- the email ---------- */
 
-export function buildEmail({ subject, preheader, body, greeting, footerReason, unsubUrl }) {
+export function buildEmail({ subject, preheader, body, greeting, footerReason, unsubUrl, books }) {
   const B = BLURB;
   const { blocks, button } = parseBody(body);
 
   const rendered = blocks.map((b) => {
+    /* A {{books}} line in an email that has no books is dropped rather
+       than left as the literal marker. It happens on every preview
+       before the engine is wired up, and showing somebody "{{books}}"
+       in their own draft teaches them it is broken when it is not. */
+    if (b.type === "books") return renderBooks(books, B);
+
     if (b.type === "heading") {
       return `<div style="font-family:${B.font};font-size:18px;font-weight:800;`
            + `color:${esc(B.inkDeep)};padding-top:22px;">${esc(b.text)}</div>`;
@@ -212,7 +280,19 @@ export const FOOTER_REASON = {
      tick the box still gets this one, and telling them they asked for
      book recommendations would not be true. */
   welcome: "You are getting this because you have just joined Blurb at "
-         + "blurb-books.com. It is the only automatic email Blurb sends.",
+         + "blurb-books.com. It is sent once, when you join.",
+
+  /* The day-after recommendations.
+
+     This one names BOTH things, because both had to be true for it to
+     arrive: the box they ticked, which is the consent, and the reader
+     card they filled in, which is where the books came from. Saying
+     only the first would leave somebody wondering how Blurb knew;
+     saying only the second would claim a card is consent, and it is
+     not -- a member can fill in the card and never tick the box. */
+  recommend: "You are getting this because you joined Blurb at blurb-books.com, "
+           + "ticked the box for book recommendations, and filled in your reader "
+           + "card \u2014 which is where these came from.",
 
   /* Sent by Supabase, not by this console -- but it is rendered here so
      that it looks like Blurb, and this line does a job no other footer
