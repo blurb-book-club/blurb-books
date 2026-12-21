@@ -193,6 +193,33 @@ function renderBooks(books, B) {
                  width="100%" style="padding-top:6px;">${rows}</table>`;
 }
 
+/* Links inside a sentence, as opposed to a button on its own line.
+
+   [the ballot](https://blurb-books.com) in the middle of a paragraph is
+   a different thing from a call to action, and the two already looked
+   different to the parser -- the button pattern is anchored to a whole
+   line, so an inline link was never going to be one. It simply was not
+   rendered either, and arrived as literal [brackets](and parentheses).
+
+   RUN ON ALREADY-ESCAPED TEXT, which is what makes this safe. esc()
+   has turned < > & " into entities before this sees them, so nothing
+   in the label or the URL can close the attribute or open a tag. The
+   pattern allows only https and {{ … }} for the same reason the button
+   does: an http link in an email is a downgrade attack, javascript:
+   is an attack outright, and a relative one goes nowhere.
+
+   Colour and underline are stated rather than inherited. Mail clients
+   have their own ideas about link styling and several of them render
+   an unstyled anchor in the surrounding text colour, which is a link
+   nobody can see. */
+function withLinks(escaped, B) {
+  return escaped.replace(
+    /\[([^\]]{1,120})\]\((https:\/\/[^\s)]+|\{\{[^}]{1,60}\}\})\)/g,
+    (whole, label, url) =>
+      `<a href="${url}" style="color:${esc(B.brandColor)};`
+      + `text-decoration:underline;font-weight:600;">${label}</a>`);
+}
+
 /* One call to action, drawn as a table because Outlook renders through
    Word and will not colour a padded anchor. Pulled out of buildEmail so
    that every button in a body is identical to every other. */
@@ -226,9 +253,9 @@ export function buildEmail({ subject, preheader, body, greeting, footerReason, u
 
     if (b.type === "heading") {
       return `<div style="font-family:${B.font};font-size:18px;font-weight:800;`
-           + `color:${esc(B.inkDeep)};padding-top:22px;">${esc(b.text)}</div>`;
+           + `color:${esc(B.inkDeep)};padding-top:22px;">${withLinks(esc(b.text), B)}</div>`;
     }
-    const withBreaks = esc(b.text).replace(/\n/g, "<br>");
+    const withBreaks = withLinks(esc(b.text), B).replace(/\n/g, "<br>");
     return `<div style="font-size:15px;line-height:1.65;color:${esc(B.body)};`
          + `padding-top:14px;">${withBreaks}</div>`;
   }).join("");
