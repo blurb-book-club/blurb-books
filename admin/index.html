@@ -387,6 +387,7 @@ You get a shelf. You put books on it and say what you honestly thought — three
           <button class="ghost" id="topen" hidden>Open it in the Write tab</button>
           <button class="ghost" id="tarchive" hidden>Take it out of the list</button>
           <button class="ghost" id="tdry" hidden>Who would get this?</button>
+          <button class="ghost" id="ttest">Send it to me</button>
           <span class="sub" id="tmsg"></span>
         </div>
 
@@ -809,6 +810,10 @@ function openCampaign(key) {
   show($("tcopy"), c.kind === "external");
   show($("topen"), c.kind === "manual");
   show($("tdry"), key === "recommend");
+  /* Not on the confirmation email: Supabase sends that one, and the link
+     inside it can only be minted by Supabase. A "test" of it from here
+     would arrive with a dead button, which teaches the wrong thing. */
+  show($("ttest"), c.kind !== "external");
   show($("dryout"), false);
 
   /* Name and audience are editable only on the ones somebody added.
@@ -1120,6 +1125,30 @@ function dryHtml(d) {
   }
   return out.join("");
 }
+
+/* ---------- send one to yourself ----------
+
+   The only send that works while SENDING is off, and the only one that
+   can reach exactly one address: the one on the session you signed in
+   with. admin-test.mjs reads it from Supabase, never from this page, so
+   there is nothing here that could be pointed at somebody else. */
+$("ttest").addEventListener("click", async function () {
+  var c = campOf(CAMPKEY);
+  if (!c) return;
+  if (!confirm("Send \u201c" + (c.name || CAMPKEY) + "\u201d to your own address?\n\n"
+             + "It goes to you and nobody else, and it does not appear in Already sent.")) return;
+
+  $("ttest").disabled = true;
+  $("tmsg").textContent = "sending\u2026";
+  try {
+    var r = await call("admin-test", { body: { key: CAMPKEY } });
+    $("tmsg").innerHTML = '<span class="said">Sent to ' + esc(r.to) + "."
+      + (r.note ? " Using " + esc(r.note) + "." : "") + "</span>";
+  } catch (err) {
+    $("tmsg").textContent = err.message;
+  }
+  $("ttest").disabled = false;
+});
 
 $("tsave").addEventListener("click", async function () {
   var d = campDraft();
