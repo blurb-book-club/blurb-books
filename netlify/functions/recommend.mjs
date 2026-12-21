@@ -32,7 +32,7 @@
    =================================================================== */
 
 import {
-  env, json, rest, sendingEnabled, sendOne, unsubUrlFor,
+  env, json, rest, sendingEnabled, sendOne, unsubUrlFor, blocklist,
 } from "../lib/club.mjs";
 import { buildEmail, FOOTER_REASON, sender, BLURB, BOOKS_MARKER } from "../lib/email.mjs";
 import { audience, picksFor } from "../lib/recommend.mjs";
@@ -74,7 +74,26 @@ export default async () => {
 
   /* ---------- 2. who is due ---------- */
   const { members, blockComplete } = await audience();
-  if (!members.length) return done("nobody is due one today");
+
+  if (!members.length) {
+    /* Nobody is due, but do not leave without speaking to Brevo.
+
+       Brevo deactivates an API key that has made no successful call in
+       90 days. audience() returns before it reads the blocklist when
+       there is nobody to check, so on a quiet day this function never
+       touches Brevo at all -- and a club this size can easily go three
+       months between signups. The key would expire, and the first
+       anybody would know is a welcome email that never arrived.
+
+       So: one cheap call a day, which keeps the key alive forever and
+       turns "the Brevo key is dead" into something the function log
+       says every morning rather than something discovered at the worst
+       possible moment. */
+    const touch = await blocklist();
+    return done("nobody is due one today", {
+      brevo: touch.complete ? "ok" : `unreadable: ${touch.reason}`,
+    });
+  }
   if (!blockComplete) {
     /* Not knowing who has unsubscribed is not a reason to guess. Worth a
        retry tomorrow, and worth being loud about now. */
