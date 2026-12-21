@@ -1,3 +1,20 @@
 .DS_Store
 *.zip
 node_modules/
+
+# The recommendation catalogue, held back from a PUBLIC repository on
+# purpose. data/books.json carries 1,268 book descriptions and its own
+# source line says they come from "Open Library and Google Books".
+# Open Library's data is free to redistribute; Google Books' is not, and
+# this repository is public, so committing the file would publish it.
+#
+# It is not lost: it lives in ~/bookstore-crm/data, which is not a git
+# repository and never published it either. Where it should live so a
+# Netlify function can read it is an open question -- see the note at
+# the top of netlify/engine/api.js.
+netlify/engine/data/
+
+# A secret key belongs in a file, and that file must never be committed.
+.env
+.env.*
+!.env.example

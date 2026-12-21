@@ -119,7 +119,7 @@ function problems({ subject, body }) {
 }
 
 async function preview(input) {
-  const audience = String(input.audience || "members");
+  const audience = pickAudience(input.audience);
   const built = compose(input, audience);
   return json({
     /* A real link, so the preview can be clicked and checked. */
@@ -128,14 +128,31 @@ async function preview(input) {
   });
 }
 
-/* ---------- who it goes to ---------- */
+/* ---------- who it goes to ----------
+
+   Three audiences, and only "members" is resolved from the database.
+   "waiting" and "custom" are both a list somebody pasted; they differ
+   only in the consent sentence the footer carries, and that sentence
+   has to be true, so the two are kept apart rather than merged. */
+
+const AUDIENCES = ["members", "waiting", "custom"];
+
+function pickAudience(value) {
+  const name = String(value || "");
+  /* Anything unrecognised -- missing, misspelled, or invented -- becomes
+     "custom", never "members". Both are then a list of pasted addresses,
+     and an empty one sends to nobody; defaulting the other way would make
+     a malformed request mean "the entire club". The two mistakes are not
+     the same size, so this rounds towards the small one. */
+  return AUDIENCES.includes(name) ? name : "custom";
+}
 
 async function resolve(input) {
-  const audience = String(input.audience || "members");
+  const audience = pickAudience(input.audience);
   const block = await blocklist();
   const skipped = [];
 
-  if (audience === "custom") {
+  if (audience !== "members") {
     /* A pasted list. Addresses typed by hand, so everything is
        suspect: shape, duplicates, test accounts, unsubscribes. */
     const seen = new Set();

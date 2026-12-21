@@ -16,8 +16,11 @@ could only be used by the one person who had the keys on their machine.
   `[Button text](https://…)` on its own line makes the blue button.
 - **See it first**, built by the same code that will send it, so the
   preview is the email and not an impression of it.
-- **Send it** to either the club (everyone who ticked the box and has
-  not unsubscribed) or to a list of addresses pasted in by hand.
+- **Send it** to the club (everyone who ticked the box and has not
+  unsubscribed), to the waiting list, or to a list of addresses pasted
+  in by hand. The three differ in who they reach and in the sentence the
+  footer uses to say why the reader is getting it — which has to be
+  true, so they are kept apart rather than merged.
 - **See the club** — who joined, what they rate highly, how many books
   on their shelf, and whether they may be emailed.
 - **See what has already gone out**, and who sent it.

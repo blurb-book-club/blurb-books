@@ -202,7 +202,7 @@ create table if not exists public.sends (
   sent_by_email  text,
 
   subject        text not null,
-  audience       text not null,          -- 'members' | 'custom'
+  audience       text not null,          -- 'members' | 'waiting' | 'custom'
 
   -- the exact HTML that went out, with {{UNSUB_URL}} where each
   -- recipient's own unsubscribe link is stamped in at send time

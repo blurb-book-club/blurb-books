@@ -49,6 +49,10 @@ h1,h2,h3{text-wrap:balance;margin:0}
 p{margin:0}
 a{color:var(--ink)}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+/* The focus ring is a rounded SQUARE by default, which around a circular
+   logo looks like a box somebody drew by mistake. The mark is round, so
+   its ring is too. */
+.brand:focus-visible{border-radius:50%}
 
 /* ---------- nav ---------- */
 .nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--paper)}
@@ -59,26 +63,18 @@ a{color:var(--ink)}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;margin-right:auto}
 .brand img{width:50px;height:50px;display:block;transition:transform .4s ease}
 .brand:hover img{transform:rotate(5deg)}
-.navlinks{display:flex;gap:4px;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+/* align-items:center so the round icon sits on the same centre line as
+   the text pills. Without it the items stretch and the icon, which is
+   shorter than a padded link, rides up. */
+.navlinks{display:flex;align-items:center;gap:4px;flex-wrap:wrap;
+  list-style:none;margin:0;padding:0}
+.navlinks > li{display:flex;align-items:center}
 .navlinks a{
   display:block;text-decoration:none;font-weight:800;font-size:.86rem;letter-spacing:.3px;
   text-transform:lowercase;padding:9px 18px;border:2.5px solid transparent;border-radius:999px;color:var(--ink)}
 .navlinks a:hover{border-color:var(--rule)}
 .navlinks a[aria-current="page"]{background:var(--hi);color:var(--ink-deep);border-color:var(--ink)}
 
-/* The sign in / join pair, on a row of its own at every width. Two equal
-   columns rather than a flex row, so neither can wrap away from the
-   other and both are on screen without scrolling anything. */
-/* width:100% because the row is a flex container -- without it the grid
-   shrinks to its contents and the two-up becomes two small pills. */
-.navauth{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;padding-bottom:12px}
-.navauth .btn{width:100%;padding:13px 10px;font-size:.88rem}
-/* On a wide screen the pair does not need the whole width -- it sits at
-   the right, under the links, where the eye already goes for an account. */
-@media (min-width:760px){
-  .navauth{max-width:300px;margin-left:auto;padding-bottom:10px}
-  .navauth .btn{padding:11px 10px;font-size:.84rem}
-}
 
 /* ---------- shared bits ---------- */
 .page{padding-block:50px 76px}
@@ -98,7 +94,15 @@ a{color:var(--ink)}
    square, and each carries the same hard offset shadow — a taped-down sticker. */
 .card{background:var(--card);border:2.6px solid var(--rule);border-radius:14px;
       padding:32px;box-shadow:5px 6px 0 var(--shadow);
-      --rot:-0.7deg;transform:rotate(var(--rot));transition:transform .4s ease}
+      --rot:-0.7deg}
+/* The tilt, and the straightening on hover, live on the HOME PAGE ONLY.
+   One page of cards that sit askew reads as a hand; seven pages of them
+   reads as a wobble, and on a shelf of forty covers it is a page that
+   will not keep still. The variables and the nth-child rotations below
+   stay defined either way -- they simply have nothing to apply to
+   outside #p-home. The offset shadow, which is the other half of the
+   taped-down look, is kept everywhere. */
+#p-home .card{transform:rotate(var(--rot));transition:transform .4s ease}
 .card:nth-child(8n+2){--rot:0.9deg}
 .card:nth-child(8n+3){--rot:-1.3deg}
 .card:nth-child(8n+4){--rot:0.5deg}
@@ -133,7 +137,28 @@ a{color:var(--ink)}
 .btn.ghost:nth-of-type(3n){background-image:var(--btn-co)}
 /* the two buttons in the hero are a pair, so they wear the same wobble:
    --btn-ao is the outline of the very same blob as --btn-a */
-.hero .btn.ghost{background-image:var(--btn-ao)}
+/* A PAIR of buttons shares one blob.
+
+   Buttons normally cycle through three hand-drawn shapes by position,
+   which is what stops a page of them looking stamped out. But two
+   buttons sitting side by side offering the same KIND of choice are
+   not a sequence, they are a pair -- and a pair in two different
+   shapes reads as two different sorts of thing rather than two options
+   of equal weight.
+
+   So inside .btnpair (and the hero, which has always done this) the
+   ghost takes --btn-ao: the outline of the very same blob as --btn-a,
+   so the two are identical in shape and size and differ only in fill.
+   The hover wobble is matched for the same reason -- a pair that tilts
+   in opposite directions is still two different things. */
+.hero .btn.ghost,
+.btnpair .btn.ghost,
+.btnpair .btn.ghost:nth-of-type(2n),
+.btnpair .btn.ghost:nth-of-type(3n){background-image:var(--btn-ao)}
+.btnpair .btn:nth-of-type(2n),
+.btnpair .btn:nth-of-type(3n){background-image:var(--btn-a)}
+.btnpair .btn:nth-of-type(2n):hover,
+.btnpair .btn:nth-of-type(2n):focus-visible{transform:translate(3px,4px) rotate(-1.2deg)}
 .btn:hover,.btn:focus-visible{transform:translate(3px,4px) rotate(-1.2deg);
   filter:drop-shadow(1px 2px 0 var(--hi))}
 .btn.ghost:hover,.btn.ghost:focus-visible{filter:drop-shadow(1px 2px 0 var(--ink-soft))}
@@ -166,6 +191,19 @@ a{color:var(--ink)}
 /* The headline is the loudest thing on the page; the badge is a mark beside it,
    not a second headline — hence the size gap between the two. */
 .hero .h1{font-size:clamp(2rem,5.2vw,3.1rem)}
+/* A little air under the hero's pair of buttons.
+
+   Worth a rule of its own rather than widening the .stack gap above it:
+   that gap also sets the space between the heading and the lede, and
+   those two belong close together. This only moves what is below the
+   buttons.
+
+   It matters more than the number suggests, because .btn is a drawn
+   blob -- an SVG silhouette stretched to its box -- so the ink reaches
+   nearer the edge than a rounded rectangle would, and the same gap
+   reads tighter. */
+.hero .row{margin-block-end:10px}
+
 .hero .badge{justify-self:center}
 .hero .badge img{width:min(360px,58vw);height:auto;display:block}
 @media (max-width:760px){ .hero{grid-template-columns:1fr} .hero .badge{order:-1} }
@@ -265,15 +303,21 @@ a{color:var(--ink)}
    the right of its own circle — it could not shrink below 18px either side,
    so the "circle" was really a 41x38 ellipse with the glyph centred in what
    little room was left. */
-.navlinks a.meicon{display:inline-grid;place-items:center;padding:0;
+.navlinks a.meicon,
+.navlinks button.meicon{display:inline-grid;place-items:center;padding:0;
+  font:inherit;appearance:none;-webkit-appearance:none;cursor:pointer;
   width:38px;height:38px;box-sizing:border-box;border-radius:50%;
   border:2.5px solid var(--ink);color:var(--ink);background:var(--paper)}
-.navlinks a.meicon svg{display:block}
-.navlinks a.meicon:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.navlinks a.meicon svg,
+.navlinks button.meicon svg{display:block}
+.navlinks a.meicon:hover,
+.navlinks button.meicon:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 /* Must be restated here. ".navlinks a[aria-current]" has the same weight as
    the rule above and loses only because it appears earlier in the file, so
    without this the icon would never light up on its own page. */
-.navlinks a.meicon[aria-current="page"]{background:var(--hi);color:var(--ink-deep);
+.navlinks a.meicon[aria-current="page"],
+.navlinks button.meicon[aria-current="page"],
+.navlinks button.meicon[aria-expanded="true"]{background:var(--hi);color:var(--ink-deep);
   border-color:var(--ink)}
 .iglink{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;
   color:var(--ink);border:2.2px solid var(--rule);background:var(--paper);
@@ -289,13 +333,29 @@ a{color:var(--ink)}
    discover by swiping is a link most people never find, which is exactly
    how "join" went missing. */
 
+/* Two labels per link, one shown at a time. The long one everywhere there
+   is room; the short one on a phone, where "beyond the blurb" and "our
+   recommendations" alone need 257px of a 375px screen and force the row
+   to wrap. display:none takes the hidden one out of the accessibility
+   tree as well as off the page, so a screen reader reads exactly what is
+   on screen -- one label, never both. */
+.navshort{display:none}
+
 @media (max-width:620px){
-  .nav .wrap{flex-wrap:wrap;gap:8px;padding-block:8px}
-  .brand img{width:34px;height:34px}
-  .navlinks{flex-wrap:wrap;gap:2px;justify-content:center}
-  .navlinks a{padding:7px 9px;font-size:.72rem;letter-spacing:0;border-width:2px;white-space:nowrap}
-  .navauth{gap:8px;padding-bottom:10px}
-  .navauth .btn{padding:11px 6px;font-size:.78rem}
+  /* nowrap, and it fits: measured at 375px the whole row -- logo, four
+     links and join -- comes to 320px inside 375. That is the condition
+     for nowrap being safe rather than a sideways-scrolling trap, and it
+     is only true because of the short labels above. */
+  .nav .wrap{flex-wrap:nowrap;gap:6px;padding-block:8px}
+  .brand img{width:30px;height:30px}
+  .navlinks{flex-wrap:nowrap;gap:1px;justify-content:flex-end}
+  .navlinks a{padding:7px 7px;font-size:.70rem;letter-spacing:0;border-width:2px;white-space:nowrap}
+  .navfull{display:none}
+  .navshort{display:inline}
+  /* The icon keeps its circle when the text pills shrink: a 31px circle
+     rather than a 38px one, but still a circle and still a 31px target. */
+  .navlinks a.meicon,
+  .navlinks button.meicon{width:31px;height:31px;border-width:2px}
 }
 
 @media (max-width:560px){
@@ -458,3 +518,185 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
   display:flex;flex-direction:column;gap:14px}
 #readbox #readbody p{margin:0;white-space:pre-wrap}
 #readbox .h3{margin:0}
+
+/* ---------- the reader card (Phase 2) ---------- */
+
+/* The card on a profile. It sits inside the identity card and is only
+   ever drawn when there is something in it, so it needs a top rule to
+   separate it from the name above rather than a box of its own -- a
+   second box inside the first would read as a different section. */
+.readercard{display:flex;flex-direction:column;gap:13px;
+  padding-top:14px;border-top:2.5px dashed var(--rule)}
+.readercard .cardbio{margin:0;font-size:1rem;line-height:1.55}
+
+/* Chips. One shape for genres and authors both, because they are the
+   same kind of thing on the page: a short fact about a person. The
+   pressable ones are buttons and say so with aria-pressed, which is
+   also what the yellow fill is keyed to -- the state is in one place,
+   where a screen reader reads it too. */
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--body);font-weight:800;font-size:.84rem;line-height:1;
+  padding:8px 13px;border:2.5px solid var(--rule);border-radius:999px;
+  background:var(--card);color:var(--ink-deep)}
+.chips.quiet .chip{font-weight:700;color:var(--muted);border-style:dashed}
+.chip .x{font-size:1.05rem;line-height:1;color:var(--muted)}
+
+button.chip{cursor:pointer}
+button.chip:hover{background:var(--ink-soft)}
+button.chip:focus-visible{outline:3px solid var(--ink-deep);outline-offset:2px}
+.chip.pickable[aria-pressed="true"]{background:var(--hi);border-color:var(--ink-deep)}
+button.chip:disabled{cursor:default;opacity:.55}
+
+/* The two single books. A grid rather than a flex row so that the pair
+   sit in equal columns on a wide screen and stack on a phone, which is
+   the same two-up the sign in / join pair uses. */
+.cardbooks{display:grid;gap:14px}
+@media (min-width:620px){.cardbooks{grid-template-columns:1fr 1fr}}
+.cardbook{display:flex;flex-direction:column;gap:7px}
+.cardbooklabel{font-family:var(--body);font-weight:800;font-size:.76rem;
+  letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.cardbook .bookrow{display:grid;grid-template-columns:62px 1fr;gap:12px;align-items:start}
+
+/* Title and author side by side where there is room, stacked where
+   there is not. */
+.twoup{display:grid;gap:10px}
+@media (min-width:520px){.twoup{grid-template-columns:1.4fr 1fr}}
+
+/* 140 characters does not need the full review-sized box. */
+#cardbio{min-height:76px}
+
+/* ---------- shelves as covers (Phase 3) ---------- */
+
+/* Three tabs over one grid. Pills rather than underlines, because every
+   other chooser on this site is a pill and the nav is three feet above
+   this one. */
+.shelftabs{display:flex;flex-wrap:wrap;gap:6px}
+.shelftab{font:inherit;font-weight:800;font-size:.82rem;cursor:pointer;
+  padding:9px 15px;border:2.5px solid var(--rule);border-radius:999px;
+  background:var(--card);color:var(--ink);line-height:1}
+.shelftab:hover{background:var(--ink-soft)}
+.shelftab:focus-visible{outline:3px solid var(--ink-deep);outline-offset:2px}
+.shelftab[aria-selected="true"]{background:var(--hi);border-color:var(--ink);
+  color:var(--ink-deep)}
+
+/* auto-fill, not auto-fit: with one book on the shelf auto-fit would
+   stretch that single cover across the whole row, which looks like a
+   mistake rather than a shelf. */
+.covergridlist{list-style:none;margin:0;padding:0;display:grid;gap:18px 14px;
+  grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.shelfcard{display:flex;flex-direction:column;gap:5px;min-width:0}
+.shelfopen{padding:0;border:0;background:none;font:inherit;color:inherit;
+  display:block;width:100%;text-align:left}
+.shelfopen:not(.plain){cursor:pointer}
+/* no hover tilt on shelf covers either, for the same reason */
+.shelfopen:focus-visible{outline:3px solid var(--ink-deep);outline-offset:3px;border-radius:7px}
+.shelfcard .cover{width:100%;transition:transform .25s ease}
+.shelfcard img.cover{height:auto;aspect-ratio:2/3;object-fit:cover;padding:0}
+
+.shelft{font-weight:800;font-size:.86rem;line-height:1.25;color:var(--ink-deep);
+  overflow-wrap:break-word}
+.shelfa{font-size:.78rem;color:var(--muted);line-height:1.25;overflow-wrap:break-word}
+.shelfstars{font-size:.76rem;font-weight:800;color:var(--ink)}
+/* The reason, clamped. A caption under a cover, not a second review. */
+.shelfwhy{margin:2px 0 0;font-size:.78rem;line-height:1.4;color:var(--muted);
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+
+.shelftools{display:flex;gap:8px;flex-wrap:wrap}
+.shelfoff{font:inherit;font-weight:800;font-size:.74rem;cursor:pointer;
+  background:none;border:0;padding:2px 0;color:var(--muted);
+  text-decoration:underline;text-underline-offset:3px}
+.shelfoff:hover{color:var(--ink-deep)}
+.shelfadd{align-self:flex-start;margin-top:2px;
+  /* It is a .shelfoff inside a 104px card, so it wraps rather than
+     overflowing: two short lines fit where one long one does not. */
+  white-space:normal;text-align:left}
+.shelfempty{margin:0}
+
+/* The want-to-read button once the book is on the list: filled, so the
+   two states are told apart by more than their words. */
+.btn.ghost.on{background:var(--hi);border-color:var(--ink)}
+
+/* The reason under a recommendation in a profile list. */
+.shelf li .recwhy{flex-basis:100%;font-size:.82rem;line-height:1.45;
+  color:var(--muted);margin-top:2px}
+
+/* ---------- the welcome step (Phase 4) ---------- */
+/* A real link, not a dare. Quiet, but underlined and the same size as
+   the words around it -- "Skip for now" that looks disabled is a trick. */
+.skiplink{font-weight:800;font-size:.88rem;color:var(--muted);
+  text-underline-offset:4px}
+.skiplink:hover{color:var(--ink-deep)}
+
+/* ---------- taste match (Phase 5) ---------- */
+.tastebox{display:flex;flex-direction:column;gap:10px;
+  padding:14px 16px;border:2.5px dashed var(--rule);border-radius:14px;
+  background:var(--ink-soft)}
+.tastehead{font-family:var(--display);font-size:1rem;color:var(--ink-deep)}
+.tasteline{display:flex;flex-direction:column;gap:6px}
+.tastelabel{font-family:var(--body);font-weight:800;font-size:.74rem;
+  letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.tastebox .chip{background:var(--card)}
+.tastemore{align-self:center;font-size:.8rem;color:var(--muted);font-weight:700}
+
+/* ---------- badges (Phase 6) ---------- */
+/* Small and on-brand, as asked. A badge is a fact, not a trophy: no
+   gold, no shine, and no medal shapes. It sits above the reader card
+   like a line of stickers on the spine. */
+/* .clubbadge, not .badge. The hero's logo wrapper has been
+   <div class="badge"> since the site was built, so a bare .badge rule
+   painted the logo yellow, gave it a blue ring and rounded its corners.
+   Named for what it is instead. */
+.clubbadges{display:flex;flex-wrap:wrap;gap:7px}
+.clubbadge{display:inline-flex;align-items:center;
+  font-family:var(--body);font-weight:800;font-size:.74rem;line-height:1;
+  letter-spacing:.02em;padding:7px 12px;border-radius:999px;
+  border:2.5px solid var(--ink);background:var(--hi);color:var(--ink-deep)}
+
+/* A small .btn. The blob behind a button is a background image stretched
+   to whatever box the text makes, so a label that wraps to two lines
+   stretches a shape drawn for one and the button goes lumpy. These are
+   the short-label buttons that sit inside cards and lists: they get a
+   single line, always. */
+.btn.small{padding:7px 15px;font-size:.76rem;white-space:nowrap}
+
+/* ---------- profile header, tidied ---------- */
+
+/* One line of facts. The two that open a list look like links because
+   they behave like links; the two that do not, do not. */
+.statline{margin:0;font-size:.95rem;color:var(--muted);line-height:1.6}
+.statlink{font:inherit;font-weight:800;color:var(--ink);background:none;border:0;
+  padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.statlink:hover{color:var(--ink-deep)}
+.statlink:focus-visible{outline:3px solid var(--ink-deep);outline-offset:2px;border-radius:3px}
+
+.seeall{font-weight:800;font-size:.88rem;text-underline-offset:4px;white-space:nowrap}
+
+/* The feed: the same card, quieter, and always clamped to three lines.
+   Clicking it opens the review the way the wall does. */
+.feedcard{padding:20px;cursor:pointer}
+.feedcard p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden}
+.feedcard .h3{font-size:1.05rem}
+
+/* The account menu hanging off the nav icon. */
+.navmenu{position:relative}
+.navpop{position:absolute;right:0;top:calc(100% + 8px);z-index:60;
+  display:flex;flex-direction:column;min-width:168px;
+  background:var(--card);border:2.5px solid var(--ink);border-radius:12px;
+  box-shadow:4px 5px 0 var(--shadow);overflow:hidden}
+.navpop a,.navpop button{font:inherit;font-weight:800;font-size:.86rem;text-align:left;
+  padding:11px 15px;background:none;border:0;color:var(--ink);cursor:pointer;
+  text-decoration:none;white-space:nowrap}
+.navpop a:hover,.navpop button:hover{background:var(--ink-soft);color:var(--ink-deep)}
+.navpop a:focus-visible,.navpop button:focus-visible{outline:3px solid var(--ink-deep);
+  outline-offset:-3px}
+
+/* The edit dialog is a form, so it gets room to breathe and a sensible
+   maximum: a 900px-wide text field is harder to read, not easier. */
+#editbox{max-width:min(560px,94vw)}
+#editbox #editbody{padding:18px 20px 22px;overflow:auto;
+  max-height:calc(min(86vh,820px) - 70px)}
+#peoplebox{max-width:min(440px,94vw)}
+#peoplebox #peoplebody{padding:14px 20px 20px}
+#peoplebox .shelf li{padding:12px 0}
