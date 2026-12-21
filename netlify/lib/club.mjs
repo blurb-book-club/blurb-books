@@ -194,7 +194,20 @@ export async function blocklist() {
   const set = new Set();
   const problems = [];
 
-  const walk = async (label, build, pick, pageSize) => {
+  /* `keep` decides which returned rows are really blocked, and it is
+     not optional.
+
+     Brevo's /v3/contacts?blacklisted=true DOES NOT FILTER. Asking for
+     blacklisted=true, blacklisted=false and no filter at all return the
+     same list. Trusting the query meant every contact in the Brevo
+     account was treated as unsubscribed -- which, with one contact in
+     it, silently blocked the only person who had tried to send himself
+     a test, and with a full list would have blocked everybody.
+
+     So the row's own emailBlacklisted flag is what counts. Paging still
+     uses the RAW row count, because a page that is full of contacts but
+     empty of blocked ones is not the last page. */
+  const walk = async (label, build, pick, keep, pageSize) => {
     for (let offset = 0; offset < 20000; offset += pageSize) {
       const res = await fetch(build(offset, pageSize), {
         headers: { "api-key": e.brevo, accept: "application/json" },
@@ -206,6 +219,7 @@ export async function blocklist() {
       const body = await res.json();
       const rows = pick(body) || [];
       for (const row of rows) {
+        if (!keep(row)) continue;
         const address = (row.email || "").trim().toLowerCase();
         if (address) set.add(address);
       }
@@ -215,13 +229,18 @@ export async function blocklist() {
 
   /* The transactional endpoint caps limit at 100 and answers 400
      out_of_range above it; the contacts endpoint allows 500. */
+  /* This endpoint returns only blocked addresses, so every row counts.
+     It is also the authoritative one: blockAddress() writes here. */
   await walk("the transactional blocklist",
     (o, n) => `https://api.brevo.com/v3/smtp/blockedContacts?limit=${n}&offset=${o}`,
-    (b) => b.contacts, 100);
+    (b) => b.contacts, () => true, 100);
 
+  /* This one returns every contact whatever you ask it, so each row is
+     checked. The filter stays in the URL in case Brevo ever honours it
+     -- it would then only reduce what has to be read. */
   await walk("the marketing blocklist",
     (o, n) => `https://api.brevo.com/v3/contacts?limit=${n}&offset=${o}&blacklisted=true`,
-    (b) => b.contacts, 500);
+    (b) => b.contacts, (row) => row.emailBlacklisted === true, 500);
 
   return {
     set,
