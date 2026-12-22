@@ -623,10 +623,23 @@ button.chip:disabled{cursor:default;opacity:.55}
   background:none;border:0;padding:2px 0;color:var(--muted);
   text-decoration:underline;text-underline-offset:3px}
 .shelfoff:hover{color:var(--ink-deep)}
-.shelfadd{align-self:flex-start;margin-top:2px;
+.shelfadd{align-self:flex-start;
   /* It is a .shelfoff inside a 104px card, so it wraps rather than
      overflowing: two short lines fit where one long one does not. */
   white-space:normal;text-align:left}
+
+/* Whatever control sits at the foot of a card sits at the FOOT of it.
+
+   Titles wrap to one line or two and authors likewise, so six cards in
+   a row end their words at four different depths -- and the buttons
+   under them came out as a staircase. The grid already stretches every
+   card in a row to the height of the tallest; margin-top:auto hands
+   the slack to the gap above the button instead of leaving it under
+   it, and the row lines up. The flex gap still sets the minimum, so a
+   card whose words run the full depth is unchanged. */
+.shelfcard > .shelfoff,
+.shelfcard > .shelftools{margin-top:auto}
+
 .shelfempty{margin:0}
 
 /* The want-to-read button once the book is on the list: filled, so the
