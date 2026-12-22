@@ -88,6 +88,13 @@ export const REC = {
   subject: {
     newBook: "{author} has something new, {first}",
     similar: "If you like {author}, {first}…",
+
+    /* The same two for somebody who joined without giving a name.
+       Without these, fill() would leave the literal "{first}" sitting
+       in the subject line, which is the most visible place in the whole
+       email for it to be. */
+    newBookNoName: "{author} has something new",
+    similarNoName: "If you like {author}…",
   },
 
   /* THE PREVIEW LINE is the grey text an inbox shows after the
