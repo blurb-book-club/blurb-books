@@ -145,7 +145,39 @@ export async function loadCatalogue() {
      an excluded book never counts towards the page size either -- and
      so MIN_BOOKS below counts books that can actually be recommended,
      which is the number worth having a floor on. */
-  const rows = await pagedSelect("catalogue", "*", "&excluded_reason=is.null");
+  /* Children's books never reach the engine either.
+
+     Stefan's card says Fantasy & sci-fi and the engine's third pick for
+     him was Skippyjon Jones, a picture book about a Siamese kitten who
+     thinks he is a chihuahua. Nothing scored it wrongly: it is filed
+     under Fantasy & sci-fi, it is well rated, people have read it, and
+     every test matching.js applies asks whether a book is any good --
+     not who it is for. Same shape as the question bank, same fix, one
+     step earlier than scoring.
+
+     'ya' is NOT held back. Blurb's thirteen genres do not distinguish
+     young adult from adult and several members plainly read it, so
+     excluding it would quietly remove books people want. A picture book
+     is a different claim: nobody filling in a reader card means one.
+
+     WRITTEN SO IT WORKS BEFORE THE MIGRATION HAS RUN. PostgREST answers
+     a filter on a column that does not exist with 400 / 42703, and a
+     deploy that reaches production before somebody runs
+     008_who_a_book_is_for.sql would otherwise stop the daily send dead.
+     So the filter is tried, and on that one error it is dropped and the
+     catalogue loads exactly as it did before -- one picture book in a
+     tail list is a far smaller failure than no email at all. */
+  const ADULT = "&or=(audience.is.null,audience.eq.ya)";
+
+  let rows;
+  try {
+    rows = await pagedSelect("catalogue", "*", "&excluded_reason=is.null" + ADULT);
+  } catch (err) {
+    const why = String((err && err.message) || err);
+    if (!/42703|audience/.test(why)) throw err;
+    rows = await pagedSelect("catalogue", "*", "&excluded_reason=is.null");
+  }
+
   if (!rows.length) {
     throw new Error(
       "public.catalogue is empty. Run tools/push_catalogue.py to load it.",

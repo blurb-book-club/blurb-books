@@ -431,17 +431,15 @@ const ECHOES = {
 
 /* ---------- the whole email, as data ----------
 
-   Everything netlify/lib/recemail.mjs needs and nothing it has to work
-   out for itself. Returns null picks rather than throwing when a reader
-   matches nothing at all; the caller decides what that means.
+   Split into three on purpose: two pure functions with a database read
+   between them. pickCards() and finish() touch nothing, which is the
+   only reason the whole assembly can be run on a laptop against a dump
+   of the real catalogue -- see tools/check_rec_package.mjs. An
+   untestable assembler is one that gets tested in somebody's inbox.
    =================================================================== */
-export async function packageFor(shelf, address) {
-  await loadCatalogue();
 
-  const customer = toCustomer(shelf, address);
-  const matches = (matchesFor(customer) || []).slice(0, MAX_BOOKS);
-
-  /* ---------- the three cards ---------- */
+/** Which matches become cards. Pure. */
+export function pickCards(matches) {
   const counted = new Map();          // reason kind -> how many drawn
   const cards = [];
   const usedIds = new Set();
@@ -467,33 +465,35 @@ export async function packageFor(shelf, address) {
     cards.push(toCard({ ...b, __type: m.type }, reason));
   }
 
-  /* ---------- the fill-in ----------
-     Fewer than three, so the club's favourites make up the number. */
+  return { cards, usedIds, usedAuthors, usedMatches, counted };
+}
+
+/** The cards, the lead and the bottom half. Pure. */
+export function finish(customer, picked, clubBooks = []) {
+  const { cards, usedIds, usedMatches, counted } = picked;
+
+  /* The fill-in: fewer than three, so the club's favourites make up the
+     number rather than sending a half-empty email. */
   let filled = 0;
-  if (cards.length < MAX_CARDS) {
-    const extra = await clubFavourites({
-      skipIds: usedIds, skipAuthors: usedAuthors,
-      want: MAX_CARDS - cards.length,
-    });
-    for (const b of extra) {
-      const nth = counted.get("club") || 0;
-      counted.set("club", nth + 1);
-      usedIds.add(b.id);
-      cards.push(toCard({ ...b, __type: "club" }, { kind: "club", nth, values: {} }));
-      filled++;
-    }
+  for (const b of clubBooks) {
+    if (cards.length >= MAX_CARDS) break;
+    const nth = counted.get("club") || 0;
+    counted.set("club", nth + 1);
+    usedIds.add(b.id);
+    cards.push(toCard({ ...b, __type: "club" }, { kind: "club", nth, values: {} }));
+    filled++;
   }
 
-  if (!cards.length) return { cards: [], lead: null, alsoRead: [], critics: [], genre: "" };
+  if (!cards.length) {
+    return { cards: [], lead: null, alsoRead: [], critics: [], genre: "",
+             filledWithClubFavourites: 0 };
+  }
 
-  /* ---------- the lead ---------- */
   const lead = leadFrom(usedMatches[0], customer);
-  /* Every card the engine produced came from the same reader, so the
-     first one is the only card whose reason the opening can repeat. */
+  /* The first card is the only one whose reason the opening can repeat. */
   if (cards[0] && ECHOES[lead.kind] === cards[0].reasonKind) cards[0].echoesOpening = true;
 
-  /* ---------- the bottom half ----------
-     moreInGenre takes the lead BOOK, not the lead signal: "more in
+  /* moreInGenre takes the lead BOOK, not the lead signal: "more in
      Fantasy" is about the shelf the first card sits on. acclaimedFor
      takes the reader's own ticked genres instead, because ten of the
      eleven books a prize named this year are literary fiction and a
@@ -501,30 +501,75 @@ export async function packageFor(shelf, address) {
   const shownBooks = cards.map((c) => ({ id: c.id, author: c.author }));
   const leadBook = usedMatches[0] ? usedMatches[0].book : null;
 
+  /* ONE AUTHOR PER EMAIL, and this is where it has to be enforced.
+
+     The engine's moreInGenre() excludes only the LEAD book's author,
+     and acclaimedFor() excludes only books already shown by id -- not
+     their authors. That is right for the bookshop email the engine was
+     written for, where the sections are read as separate lists. It is
+     wrong here, and the check in tools/check_rec_package.mjs caught it
+     on three of the four sendable members: Freida McFadden appeared on
+     a card AND four lines below it in "More in Crime & thriller", which
+     reads as the email having run out of things to say.
+
+     The fix is here rather than in netlify/engine/matching.js, which is
+     a byte-for-byte copy of the CRM's and is not edited in this
+     repository. This file is the Blurb half of that bargain and this is
+     a Blurb rule. */
+  const spoken = new Set(cards.map((c) => authorKey(c.author)));
+  const fresh = (item) => {
+    const key = authorKey(item.author);
+    if (!key || spoken.has(key)) return false;
+    spoken.add(key);
+    return true;
+  };
+
   let alsoRead = [];
   let critics = [];
   try {
     alsoRead = (moreInGenre(customer, leadBook, shownBooks) || [])
-      .map(({ book, kind }) => tailItem(book, kind));
-    critics = (acclaimedFor(customer, [...shownBooks, ...alsoRead.map((t) => ({ id: t.id, author: t.author }))]) || [])
-      .map((book) => tailItem(book, "acclaim"));
-  } catch {
-    /* A thin shelf or a reader with no genres: the sections are simply
-       absent. Never a reason to lose the three cards above them. */
-    alsoRead = alsoRead || [];
-    critics = [];
-  }
+      .map(({ book, kind }) => tailItem(book, kind))
+      .filter(fresh);
+  } catch { alsoRead = []; }
+  try {
+    critics = (acclaimedFor(customer,
+      [...shownBooks, ...alsoRead.map((t) => ({ id: t.id, author: t.author }))]) || [])
+      .map((book) => tailItem(book, "acclaim"))
+      .filter(fresh);
+  } catch { critics = []; }
 
   return {
     cards,
     lead,
     alsoRead,
     critics,
-    /* The heading over the short list. The lead card's shelf, because
+    /* The heading over the short list: the lead card's shelf, because
        that is the shelf moreInGenre drew from. */
     genre: (cards[0] && cards[0].genre) || "",
     filledWithClubFavourites: filled,
   };
+}
+
+/**
+ * Everything netlify/lib/recemail.mjs needs and nothing it has to work
+ * out for itself. Returns no cards rather than throwing when a reader
+ * matches nothing at all; the caller decides what that means.
+ */
+export async function packageFor(shelf, address) {
+  await loadCatalogue();
+
+  const customer = toCustomer(shelf, address);
+  const matches = (matchesFor(customer) || []).slice(0, MAX_BOOKS);
+  const picked = pickCards(matches);
+
+  const clubBooks = picked.cards.length < MAX_CARDS
+    ? await clubFavourites({
+        skipIds: picked.usedIds, skipAuthors: picked.usedAuthors,
+        want: MAX_CARDS - picked.cards.length,
+      })
+    : [];
+
+  return finish(customer, picked, clubBooks);
 }
 
 /* One line in the bottom half. No hook and no button: these are one
