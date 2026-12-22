@@ -870,7 +870,7 @@
     }
     if (which === "recommended") {
       return recRows.filter(function(r){ return r.user_id === id; })
-        .map(function(r){ return { t:r.title, a:r.author, c:r.cover_id, why:r.why, recId:r.id }; });
+        .map(function(r){ return { t:r.title, a:r.author, c:r.cover_id, recId:r.id }; });
     }
     return wantOf(id).map(function(r){
       return { t:r.title, a:r.author, c:r.cover_id, wantId:r.id };
@@ -933,13 +933,6 @@
       st.className = "shelfstars";
       st.textContent = bk.stars + (bk.stars === 1 ? " star" : " stars");
       li.appendChild(st);
-    }
-
-    if (which === "recommended" && bk.why) {
-      var w = document.createElement("p");
-      w.className = "shelfwhy";
-      w.textContent = bk.why;
-      li.appendChild(w);
     }
 
     /* Your own review: the two things the old list let you do with it.

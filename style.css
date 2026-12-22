@@ -618,10 +618,6 @@ button.chip:disabled{cursor:default;opacity:.55}
   overflow-wrap:break-word}
 .shelfa{font-size:.78rem;color:var(--muted);line-height:1.25;overflow-wrap:break-word}
 .shelfstars{font-size:.76rem;font-weight:800;color:var(--ink)}
-/* The reason, clamped. A caption under a cover, not a second review. */
-.shelfwhy{margin:2px 0 0;font-size:.78rem;line-height:1.4;color:var(--muted);
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-
 .shelftools{display:flex;gap:8px;flex-wrap:wrap}
 .shelfoff{font:inherit;font-weight:800;font-size:.74rem;cursor:pointer;
   background:none;border:0;padding:2px 0;color:var(--muted);
