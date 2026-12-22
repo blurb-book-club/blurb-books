@@ -92,13 +92,51 @@ function coverUrl(book, size) {
    fraction of Outlook and Gmail users read every email they get. "Cover
    of Assassin's Fate" tells them there is a book here; alt="" tells
    them nothing, which is right for decoration and wrong for this. */
-function coverImg(book, width, size, cls) {
+function coverImg(book, width, size, cls, B) {
   const src = coverUrl(book, size);
-  if (!src) return "";
-  return `<img src="${esc(src)}" width="${width}" class="${cls}"
+  if (src) {
+    return `<img src="${esc(src)}" width="${width}" class="${cls}"
                alt="Cover of ${esc(book.title || "this book")}"
                style="display:block;border:0;width:${width}px;max-width:${width}px;
                       height:auto;border-radius:4px;">`;
+  }
+
+  /* No jacket anywhere, so the title stands in for one.
+
+     Three books in the catalogue have no cover and all three are
+     acclaimed books from the last eighteen months -- Days of Love and
+     Rage, This Is Where the Serpent Lives, Death of an Ordinary Man.
+     That is not a coincidence: "Picked by the critics this year" asks
+     for the newest things, and Open Library is scanned by volunteers,
+     so a book reaches a prize list months before it reaches a jacket.
+     The row that most deserves to look finished was the one arriving
+     half-dressed.
+
+     Printing nothing was the old answer and it was the wrong one: the
+     text column kept its place, so the row did not go ragged, but a
+     book with a blank where every other book has a picture reads as a
+     mistake rather than as a book.
+
+     So it is a box with the title in it, the same stand-in the shelf
+     on the website uses. A table cell and not a div, because Outlook
+     renders through Word and a cell is the one element Word gives a
+     background and a fixed height to without argument. 2:3, the
+     proportion of every other jacket in the email, so nothing shifts.
+
+     It needs no network and no API, which is the point: the three
+     books that have no cover are exactly the books nobody else has a
+     cover for either. */
+  const height = Math.round(width * 1.5);
+  const size14 = Math.max(9, Math.round(width / 7));
+  return `<table width="${width}" cellpadding="0" cellspacing="0" border="0"
+                 role="presentation" class="${cls}"
+                 style="width:${width}px;max-width:${width}px;border-collapse:separate;">
+            <tr><td height="${height}" align="center" valign="middle"
+                    style="height:${height}px;background-color:#EEF1FA;border-radius:4px;
+                           padding:6px;font-family:${B.font};font-size:${size14}px;
+                           font-weight:800;line-height:1.25;color:${esc(B.inkDeep)};
+                           text-align:center;">${esc(book.title || "A book")}</td></tr>
+          </table>`;
 }
 
 /* ---------- the rating line ----------
@@ -161,7 +199,7 @@ function tailRow(item, B) {
           <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation">
             <tr>
               <td width="58" valign="top" style="padding:0 14px 0 0;">
-                <a href="${esc(url)}">${coverImg(item, 44, "S", "tailcover")}</a>
+                <a href="${esc(url)}">${coverImg(item, 44, "S", "tailcover", B)}</a>
               </td>
               <td valign="middle" style="font-family:${B.font};font-size:14px;
                        line-height:1.45;color:${esc(B.ink)};">
@@ -178,7 +216,7 @@ function tailRow(item, B) {
 /* ---------- one of the three cards ---------- */
 function card(bk, B) {
   const url = goodreadsUrl(bk, bk.reasonKind);
-  const cover = coverImg(bk, 88, "M", "cardcover");
+  const cover = coverImg(bk, 88, "M", "cardcover", B);
 
   /* The reason, in Blurb's yellow. It is the one flourish the website
      has and the one line on the card that is about the READER rather
@@ -209,10 +247,10 @@ function card(bk, B) {
         <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation"
                style="border:1px solid ${esc(B.rule)};border-radius:10px;background:#ffffff;">
           <tr>
-            ${cover ? `<td width="104" valign="top" style="padding:16px 0 16px 16px;">
+            <td width="104" valign="top" style="padding:16px 0 16px 16px;">
               <a href="${esc(url)}">${cover}</a>
-            </td>` : ""}
-            <td valign="top" style="padding:16px 16px 18px ${cover ? "14px" : "16px"};
+            </td>
+            <td valign="top" style="padding:16px 16px 18px 14px;
                      font-family:${B.font};color:${esc(B.ink)};">
 
               <div style="font-size:16px;font-weight:800;line-height:1.3;">
@@ -395,7 +433,7 @@ ${club && club.title ? `
           <table width="100%" cellpadding="0" cellspacing="0" border="0" role="presentation">
             <tr>
               ${club.coverId ? `<td width="74" valign="top" style="padding:0 14px 0 0;">
-                <a href="${esc(B.siteUrl)}">${coverImg(club, 60, "M", "tailcover")}</a>
+                <a href="${esc(B.siteUrl)}">${coverImg(club, 60, "M", "tailcover", B)}</a>
               </td>` : ""}
               <td valign="top" style="font-family:${B.font};font-size:14px;
                        line-height:1.45;color:${esc(B.ink)};">
