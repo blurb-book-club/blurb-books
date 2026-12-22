@@ -170,7 +170,7 @@ print(`<!doctype html>
   ${frame(built.html, 375, "Phone — 375px")}
 </div>
 
-<h2 style="font-size:16px;margin:34px 0 4px;">The other shape: no name, no matches</h2>
+<h2 style="font-size:16px;margin:34px 0 4px;">The other shape: no name, no matches, club favourites only</h2>
 <p style="margin:0 0 6px;color:#555;">
   Subject: <strong>${BARE.subject}</strong><br>
   Preview line: <strong>${BARE.preheader}</strong>
