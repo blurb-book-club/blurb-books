@@ -791,12 +791,37 @@ function openCampaign(key) {
   $("tbody").value      = t.body      || "";
   var COMPOSE = "Blank line between paragraphs. <code>## </code> starts a heading. "
     + "<code>[Button](https://\u2026)</code> on its own line makes the button.";
+
+  /* ---------- the recommendation email is not composed here ----------
+
+     Its subject line, its opening sentence and the line under each book
+     all depend on WHY that reader is getting it. "Robin Hobb has
+     something new" is not a sentence that can be typed into a box,
+     because for the next reader it is Dan Brown and for the one after
+     that there is no new book at all.
+
+     So its words live in a file, and these four boxes are locked rather
+     than removed. Locked, because the saved row is still what they
+     contain and seeing it is useful; removed would leave somebody
+     wondering where the email went. What is NOT acceptable is leaving
+     them editable: a box that takes your words and then ignores them is
+     the worst of the three. */
+  var built = (key === "recommend");
+  ["tsubject", "tpreheader", "tgreeting", "tbody"].forEach(function (id) {
+    $(id).readOnly = built;
+    $(id).style.opacity = built ? ".55" : "";
+    $(id).style.cursor = built ? "not-allowed" : "";
+  });
+  show($("tsave"), !built);
+
   $("camphint").innerHTML =
-      key === "recommend"
-    ? COMPOSE + " Put <code>{{books}}</code> on a line of its own where the books "
-      + "should go \u2014 everything above it and below it is yours, and the middle "
-      + "is different for every member. <code>{{name}}</code> becomes their name. "
-      + "The preview shows three real books so you can see what you are writing around."
+      built
+    ? "<b>These words are not what gets sent.</b> This email is built per reader \u2014 "
+      + "the subject, the opening line and the line under each book all depend on why "
+      + "that person is getting it, and none of that can be typed into a box. The words "
+      + "live in <code>netlify/lib/reccopy.mjs</code>, which is a file written to be "
+      + "edited. <b>See it</b> below shows the real email; <b>Who would get this?</b> "
+      + "shows the real books."
     : c.kind === "external"
     ? "Keep <code>{{ .ConfirmationURL }}</code> exactly as it is \u2014 it is where "
       + "Supabase puts the link, and the email does nothing without it."
@@ -1063,15 +1088,11 @@ $("tdry").addEventListener("click", async function () {
 function dryHtml(d) {
   var out = [];
 
-  /* The things that stop it sending to anybody at all, said before the
-     list, because "nobody is due" and "the catalogue is empty" look
-     identical in a list of nobody. */
-  if (!d.template.written) {
-    out.push('<p class="empty">Nothing is written yet, so nothing would be sent.</p>');
-  } else if (!d.template.hasBooksMarker) {
-    out.push('<p class="empty">There is no <code>{{books}}</code> line, so this would '
-           + 'recommend nothing. Nothing would be sent.</p>');
-  }
+  /* "Nothing is written yet" and "there is no {{books}} line" used to
+     live here. Both are gone: the words are netlify/lib/reccopy.mjs and
+     ship with the deploy, so neither is a state this email can be in
+     any more. That is two fewer ways for the daily run to go quiet
+     without saying why. */
   if (!d.blocklistComplete) {
     /* Said as a caveat, not a refusal. The books below are real; the one
        thing not checked is whether any of these people have since
@@ -1111,6 +1132,20 @@ function dryHtml(d) {
            + esc(p.address)
            + (p.blocklistUnknown ? ' \u00b7 unsubscribe not checked' : '')
            + '</span></p>');
+    /* The subject line is different for every reader now, and it is the
+       part of this email most people will judge it by, so it is shown
+       as the email's own first line rather than left to be guessed. */
+    if (p.subject) {
+      out.push('<p class="sub" style="margin:3px 0 0">Subject: <b>'
+             + esc(p.subject) + '</b>'
+             + (p.clubFavourites
+                 ? ' \u00b7 ' + p.clubFavourites + " of these are the club's favourites"
+                 : '')
+             + (p.alsoRead || p.critics
+                 ? ' \u00b7 plus ' + (p.alsoRead + p.critics) + ' in the tail'
+                 : '')
+             + '</p>');
+    }
     var rows = [];
     for (var j = 0; j < p.books.length; j++) {
       var b = p.books[j];

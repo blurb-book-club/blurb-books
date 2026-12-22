@@ -22,24 +22,22 @@
    =================================================================== */
 
 import { requireAdmin, rest, json } from "../lib/club.mjs";
-import { BOOKS_MARKER } from "../lib/email.mjs";
+import { subjectFor } from "../lib/recemail.mjs";
 import {
-  audience, picksFor, DUE_AFTER_HOURS, RECENT_DAYS, MAX_PER_RUN,
+  audience, packageFor, DUE_AFTER_HOURS, RECENT_DAYS, MAX_PER_RUN, MAX_CARDS,
 } from "../lib/recommend.mjs";
 
 export default async (request) => {
   const gate = await requireAdmin(request);
   if (gate.error) return gate.error;
 
-  /* The same two checks the sender makes before it claims anybody, so
-     the console can say "there is nobody due" and "you have not written
-     it yet" as two different things. */
-  const rows = await rest.select("email_templates", "?select=subject,body&key=eq.recommend&limit=1");
-  const tpl = (rows && rows[0]) || null;
-  const bodyText = String((tpl && tpl.body) || "");
-  const hasMarker = bodyText
-    .split(/\n{2,}/)
-    .some((chunk) => BOOKS_MARKER.test(chunk.trim()));
+  /* There is no template row to check any more. The words live in
+     netlify/lib/reccopy.mjs and ship with the deploy, so "nobody has
+     written it yet" has stopped being a state this email can be in --
+     which is one fewer way for the daily run to go quiet. What the
+     console shows instead is the SUBJECT LINE each person would get,
+     because that is now different per reader and is the one part of
+     this email a dry run could not previously show at all. */
 
   /* needBlocklist:false — this is a preview, so a missing BREVO_API_KEY
      must not blank out everybody's books. The console says separately
@@ -67,11 +65,21 @@ export default async (request) => {
       genres: Array.isArray(m.shelf.genres) ? m.shelf.genres : [],
       authors: Array.isArray(m.shelf.fav_authors) ? m.shelf.fav_authors : [],
       books: [],
+      subject: "",
+      clubFavourites: 0,
+      alsoRead: 0,
+      critics: 0,
     };
 
     if (m.ok) {
       try {
-        row.books = await picksFor(m.shelf, m.address);
+        const pack = await packageFor(m.shelf, m.address);
+        row.books = pack.cards;
+        row.subject = subjectFor(pack.lead,
+          String(m.shelf.name || "").trim().split(/\s+/)[0] || "");
+        row.clubFavourites = pack.filledWithClubFavourites || 0;
+        row.alsoRead = (pack.alsoRead || []).length;
+        row.critics = (pack.critics || []).length;
         if (!row.books.length) {
           row.wouldSend = false;
           row.why = "no books matched their card";
@@ -94,11 +102,9 @@ export default async (request) => {
       needs: "member_prefs.email_ok, a reader card with both authors and "
            + "genres, an address, and not on the unsubscribe list",
     },
-    template: {
-      written: Boolean(tpl),
-      subject: (tpl && tpl.subject) || "",
-      hasBooksMarker: hasMarker,
-    },
+    /* Kept as a key so the console does not have to branch on whether
+       the field is there; `built` says the words are code now. */
+    template: { written: true, built: true, cards: MAX_CARDS },
     blocklistComplete: blockComplete,
     counts: {
       due: people.length,

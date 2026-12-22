@@ -18,12 +18,15 @@
    3. IT OBEYS THE SAME LOCK AS EVERYTHING ELSE. While SENDING is unset
       it does nothing at all.
 
-   The words are a row in public.email_templates, written in the
-   console, and they must contain {{books}} -- that marker is where the
-   five books go. The console refuses to save this one without it; this
-   function refuses to send without it, because a row could have been
-   written before that rule existed and an email that silently drops
-   its own recommendations is worse than one that does not go out.
+   THE WORDS ARE NO LONGER A ROW IN public.email_templates. They are
+   netlify/lib/reccopy.mjs, a file written to be edited, and they had to
+   move there: this email's subject line, its opening sentence and the
+   line under each book all depend on WHY that reader is getting it.
+   "Robin Hobb has something new" cannot be typed into a box, because
+   for the next reader it is Dan Brown and for the one after that there
+   is no new book at all and the sentence has to be a different
+   sentence. The console's recommend tab now says so rather than
+   offering boxes whose contents nothing reads.
 
    Netlify runs scheduled functions against the PUBLISHED PRODUCTION
    deploy only. It will not fire on a deploy preview, which is why the
@@ -34,8 +37,10 @@
 import {
   env, json, rest, sendingEnabled, sendOne, unsubUrlFor, blocklist,
 } from "../lib/club.mjs";
-import { buildEmail, FOOTER_REASON, sender, BLURB, BOOKS_MARKER } from "../lib/email.mjs";
-import { audience, picksFor } from "../lib/recommend.mjs";
+import { sender, BLURB } from "../lib/email.mjs";
+import { buildRecEmail } from "../lib/recemail.mjs";
+import { clubNow } from "../lib/clubnow.mjs";
+import { audience, packageFor } from "../lib/recommend.mjs";
 
 const done = (why, extra) => json({ ok: true, why, ...(extra || {}) });
 
@@ -57,22 +62,7 @@ export default async () => {
     return json({ error: "the console is not configured yet" }, 503);
   }
 
-  /* ---------- 1. the words, before anybody is claimed ----------
-     Read once for the whole run, and checked before a single claim is
-     taken: if there is nothing to send, nobody should lose their turn
-     finding that out. */
-  const rows = await rest.select("email_templates", "?select=*&key=eq.recommend&limit=1");
-  const tpl = rows && rows[0];
-  if (!tpl) return done("nobody has written the recommendation email yet");
-
-  const bodyText = String(tpl.body || "");
-  const hasMarker = bodyText.split(/\n{2,}/).some((chunk) => BOOKS_MARKER.test(chunk.trim()));
-  if (!hasMarker) {
-    return done("the recommendation email has no {{books}} line, so it would "
-              + "recommend nothing; nothing was sent");
-  }
-
-  /* ---------- 2. who is due ---------- */
+  /* ---------- 1. who is due ---------- */
   const { members, blockComplete } = await audience();
 
   if (!members.length) {
@@ -100,6 +90,12 @@ export default async () => {
     return json({ error: "the unsubscribe list could not be read; nothing was sent" }, 503);
   }
 
+  /* What the club is reading, read once for the whole run off the
+     website's own front page. null if the page could not be read, and
+     then the section is simply absent -- see netlify/lib/clubnow.mjs
+     for why that is a shorter email rather than a failed one. */
+  const club = await clubNow();
+
   const sent = [];
   const skipped = members.filter((m) => !m.ok)
                          .map((m) => ({ who: m.shelf.username || m.shelf.name, why: m.why }));
@@ -107,7 +103,7 @@ export default async () => {
   for (const m of members.filter((x) => x.ok)) {
     const userId = m.shelf.user_id;
 
-    /* ---------- 3. claim it, and let the database arbitrate ----------
+    /* ---------- 2. claim it, and let the database arbitrate ----------
        The WHERE clause is the mechanism. Two overlapping runs both run
        this; exactly one matches a row. The loser gets an empty array
        and moves on. */
@@ -122,9 +118,9 @@ export default async () => {
     }
 
     try {
-      /* ---------- 4. the books ---------- */
-      const books = await picksFor(m.shelf, m.address);
-      if (!books.length) {
+      /* ---------- 3. the books ---------- */
+      const pack = await packageFor(m.shelf, m.address);
+      if (!pack.cards.length) {
         /* Not a failure, and not permanent: the catalogue gets
            refreshed and a reader card gets added to. The claim goes
            back, and tomorrow's run will try again -- for up to
@@ -135,22 +131,19 @@ export default async () => {
         continue;
       }
 
-      /* ---------- 5. the email ---------- */
+      /* ---------- 4. the email ----------
+         The subject comes OUT of the builder rather than into it: it is
+         written from the same lead signal as the opening sentence, so
+         the inbox and the first line of the email cannot tell a reader
+         two different stories. */
       const name = m.shelf.name || "";
+      const firstName = name.trim().split(/\s+/)[0] || "";
       const unsubUrl = await unsubUrlFor(m.address);
-      const html = buildEmail({
-        subject:   tpl.subject,
-        preheader: tpl.preheader || "",
-        greeting:  (tpl.greeting || "Hello,").replace(/\{\{\s*name\s*\}\}/gi, name),
-        body:      bodyText.replace(/\{\{\s*name\s*\}\}/gi, name),
-        footerReason: FOOTER_REASON.recommend,
-        unsubUrl,
-        books,
-      });
+      const built = buildRecEmail(pack, { firstName, unsubUrl, club });
 
-      /* ---------- 6. send it ---------- */
+      /* ---------- 5. send it ---------- */
       const res = await sendOne({
-        to: m.address, name, subject: tpl.subject, html,
+        to: m.address, name, subject: built.subject, html: built.html,
         replyTo: BLURB.replyTo, sender, unsubUrl, tag: "blurb-recommend",
       });
       if (!res.ok) {
@@ -159,7 +152,7 @@ export default async () => {
         continue;
       }
 
-      /* ---------- 7. write it down ----------
+      /* ---------- 6. write it down ----------
          The same record every hand-written send leaves, so one history
          tab shows everything Blurb has ever sent. Not allowed to fail
          the send: the email has already arrived. */
@@ -167,9 +160,9 @@ export default async () => {
         await rest.insert("sends", {
           sent_by: null,
           sent_by_email: "(automatic)",
-          subject: tpl.subject,
+          subject: built.subject,
           audience: "recommend",
-          html,
+          html: built.html,
           recipients: [{ email: m.address, name }],
           delivered: [{ email: m.address, ok: true, at: new Date().toISOString() }],
           blocklist_complete: true,
@@ -177,7 +170,8 @@ export default async () => {
         }, "return=minimal");
       } catch { /* sent is sent */ }
 
-      sent.push({ who: m.shelf.username || name, books: books.length });
+      sent.push({ who: m.shelf.username || name, books: pack.cards.length,
+                  subject: built.subject });
     } catch (err) {
       /* Anything unforeseen, for this one member only: give the claim
          back and carry on. One member's bad data must not stop the
