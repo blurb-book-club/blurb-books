@@ -281,7 +281,7 @@ export const REC = {
   closing: "If any of these land, I’d like to know, and if none do, I’d like "
          + "to know that more. Just hit reply.",
 
-  signoff: "Happy reading,\nStefan & the Blurb club",
+  signoff: "Happy reading,\nBlurb",
 
   /* The small grey print. Says why they are hearing from us, which is
      both good manners and the law. The live wording is in
