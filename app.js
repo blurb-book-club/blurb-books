@@ -870,7 +870,8 @@
     }
     if (which === "recommended") {
       return recRows.filter(function(r){ return r.user_id === id; })
-        .map(function(r){ return { t:r.title, a:r.author, c:r.cover_id, why:r.why, recId:r.id }; });
+        .map(function(r){ return { t:r.title, a:r.author, c:r.cover_id,
+                                   why:r.why, at:r.created_at, recId:r.id }; });
     }
     return wantOf(id).map(function(r){
       return { t:r.title, a:r.author, c:r.cover_id, wantId:r.id };
@@ -897,14 +898,21 @@
     var li = document.createElement("li");
     li.className = "shelfcard";
 
-    var openable = which === "reviewed" && bk.review;
+    /* Two kinds of jacket open something: a review to read, and a
+       recommendation to look at properly. The third shelf, want to
+       read, is a list of intentions and has nothing behind it. */
+    var opens = which === "reviewed" && bk.review ? "review"
+              : which === "recommended" ? "rec" : "";
     var top;
-    if (openable) {
+    if (opens) {
       top = document.createElement("button");
       top.type = "button";
       top.className = "shelfopen";
-      top.setAttribute("aria-label", "Read the review of " + (bk.t || "this book"));
+      top.setAttribute("aria-label", opens === "review"
+        ? "Read the review of " + (bk.t || "this book")
+        : "Look at " + (bk.t || "this book"));
       top.addEventListener("click", function(){
+        if (opens === "rec") { openRec(bk, mine, id); return; }
         var row = null;
         rows.forEach(function(r){ if (r.id === id) row = r; });
         openReview({ it: bk.review, b: row && row.b, id: id }, null);
@@ -933,13 +941,6 @@
       st.className = "shelfstars";
       st.textContent = bk.stars + (bk.stars === 1 ? " star" : " stars");
       li.appendChild(st);
-    }
-
-    if (which === "recommended" && bk.why) {
-      var w = document.createElement("p");
-      w.className = "shelfwhy";
-      w.textContent = bk.why;
-      li.appendChild(w);
     }
 
     /* Your own review: the two things the old list let you do with it.
@@ -2081,6 +2082,122 @@
     box.showModal();
     $("readclose").focus();
     return true;
+  }
+
+  /* ------------------------------------------------------------------
+     A recommendation, opened from the shelf.
+
+     The reason used to be printed under the cover in the grid: four
+     lines of somebody's sentence, clamped, ending mid-word in an
+     ellipsis that could be finished nowhere. A shelf is a row of
+     jackets you recognise before you read it, and a paragraph on one
+     card and nothing on the next three made it read as ragged. So the
+     sentence moved in here, where it has room, and the jacket became
+     the way to it.
+
+     Same dialog as a review, because it is the same act: looking
+     closer at one book on a shelf.
+
+     It also carries the two things the grid never had room for. On
+     somebody else's shelf, the way to put their recommendation on
+     your own. On yours, the way to take one back -- which until now
+     could only be done from the list on a profile page, which is not
+     where the book is.
+
+     Four recommendations in thirty-one carry a reason. The rest open
+     to a jacket, a name, a date and the buttons, and say nothing
+     where there is nothing to say: printing "no reason given" on the
+     other twenty-seven would be filling a page with its own silence.
+     ------------------------------------------------------------------ */
+  function openRec(bk, mine, who){
+    var box = $("readbox");
+    if (!box || !box.showModal) return false;
+
+    $("readtitle").textContent = (bk.t || "Untitled") + (bk.a ? " \u2014 " + bk.a : "");
+
+    var body = $("readbody");
+    body.textContent = "";
+
+    /* Who is speaking, so the reason has somebody behind it. On your
+       own shelf that line is left off -- you know who recommended it
+       -- and the date stands in its place. */
+    var said = [];
+    if (!mine) {
+      var row = null;
+      rows.forEach(function(r){ if (r.id === who) row = r; });
+      var by = document.createElement("span");
+      by.style.fontWeight = "800";
+      by.style.color = "var(--ink-deep)";
+      by.appendChild(document.createTextNode("recommended by "));
+      var link = memberLink(row && row.b);
+      /* Going to their profile has to shut this first, or the page
+         opens behind a dialog that is still over the top of it. */
+      link.addEventListener("click", function(){ box.close(); });
+      by.appendChild(link);
+      said.push(by);
+    }
+    if (bk.at) {
+      var when = document.createElement("span");
+      when.className = "muted";
+      when.textContent = new Date(bk.at).toLocaleDateString(undefined,
+        { year:"numeric", month:"short", day:"numeric" });
+      said.push(when);
+    }
+    body.appendChild(bookRow(bk, [said.length ? wrapSaid(said) : null]));
+
+    /* The reason itself. textContent and never innerHTML: this is the
+       one field on the site where a member writes a sentence that is
+       then shown to everybody else. */
+    if (bk.why) {
+      var p = document.createElement("p");
+      p.textContent = bk.why;
+      body.appendChild(p);
+    }
+
+    var acts = document.createElement("div");
+    acts.className = "row";
+
+    if (mine && bk.recId) {
+      var off = document.createElement("button");
+      off.type = "button";
+      off.className = "btn ghost small";
+      off.textContent = "remove from your recs";
+      off.setAttribute("aria-label", "Remove " + (bk.t || "this book") + " from your recommendations");
+      off.addEventListener("click", function(){
+        /* Shut it first. unrecommend() repaints the shelf underneath,
+           and a dialog left open over a book that is no longer on it
+           is a dialog about nothing. */
+        off.disabled = true;
+        box.close();
+        unrecommend(bk.recId);
+      });
+      acts.appendChild(off);
+    } else if (!mine) {
+      var add = addRecBtn(bk.t, bk.a, bk.c);
+      if (add) acts.appendChild(add);
+    }
+
+    /* Returns null for a book you have already put your name to, so
+       this is only ever offered for one that is genuinely new to you. */
+    var want = wantBtn(bk.t, bk.a, bk.c);
+    if (want) acts.appendChild(want);
+
+    if (acts.childNodes.length) body.appendChild(acts);
+
+    readFrom = document.activeElement;
+    box.showModal();
+    $("readclose").focus();
+    return true;
+  }
+
+  /* bookRow() takes a list of nodes for the column beside the jacket
+     and stacks them; the byline wants them on one line, the way a
+     review's does. */
+  function wrapSaid(parts){
+    var line = document.createElement("div");
+    line.className = "byline";
+    parts.forEach(function(n){ line.appendChild(n); });
+    return line;
   }
 
   (function(){
