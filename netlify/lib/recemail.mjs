@@ -186,11 +186,22 @@ function card(bk, B) {
      the site. Clients that drop the background still show readable
      dark text on white.
 
-     Dropped entirely when the opening sentence already said it. */
+     Dropped entirely when the opening sentence already said it.
+
+     No highlight behind it. It was Blurb's yellow, the one flourish
+     the website has, and on a card it did not read as emphasis -- it
+     read as a sticker. A sentence wrapping inside a coloured box drew
+     the eye to the box; the line is doing its work when the eye goes
+     to the words and then straight on to the hook underneath.
+
+     So it is the logo blue, bold, at 12.5px, which is what the "less
+     read, worth it" tag in the tail already is. Two lines doing the
+     same job -- saying why this book, to this reader -- now look the
+     same in both halves of the email. */
   const why = (!bk.echoesOpening && bk.reason)
-    ? `<div style="font-family:${B.font};font-size:12.5px;padding-top:8px;font-weight:800;">
-         <span style="background-color:${esc(B.highlight)};color:${esc(B.inkDeep)};
-                      padding:3px 7px;border-radius:3px;">${esc(bk.reason)}</span></div>`
+    ? `<div style="font-family:${B.font};font-size:12.5px;font-weight:800;
+               line-height:1.5;color:${esc(B.brandColor)};padding-top:8px;">${
+         esc(bk.reason)}</div>`
     : "";
 
   return `
