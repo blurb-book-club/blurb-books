@@ -40,6 +40,7 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -100,6 +101,43 @@ NOT_BOOKS = [
     ("credited to a panel rather than an author",
                            r"(experts? compilation|editorial board|panel of experts"
                            r"|academic team|board of editors|compiled by experts)"),
+
+    # ---- books ABOUT books, and about the people who wrote them ----
+    #
+    # Stefan was recommended "The Road to the Dark Tower: Exploring
+    # Stephen King's Magnum Opus", which is a critic writing about
+    # somebody else's novels. Nothing scored it wrongly: it is filed
+    # under Fantasy & sci-fi, it is well rated and people have read it.
+    # It is simply not the thing a reader asking for fantasy meant.
+    #
+    # THE SUBJECT TAGS ARE NO USE HERE, for exactly the reason they were
+    # no use for the question bank: good books get taught. Across this
+    # catalogue, "history and criticism" is carried by Hamlet, On The
+    # Road, Shakespeare's Sonnets and a Kazuo Ishiguro; "criticism and
+    # interpretation" by Paradise Lost, A Tale of Two Cities, Guns Germs
+    # and Steel and Emily Dickinson. Nine books tagged, two of them
+    # companions, seven of them the best things on the shelf.
+    #
+    # Title and author only, then. A companion book says what it is in
+    # its own title, because saying so is how it gets bought.
+    #
+    # DELIBERATELY NOT CAUGHT: books about the CRAFT of writing. Stephen
+    # King's On Writing and Anne Lamott's Bird by Bird are memoirs that
+    # readers love and ask for by name; they are about a life spent
+    # writing, not about somebody else's novel. An earlier draft of
+    # these patterns matched both, along with "The Emperor of All
+    # Maladies: A Biography of Cancer", which is a biography of a
+    # disease. All three now survive.
+    ("a companion to somebody else's book",
+                           r":\s*exploring\b|\band philosophy\b|\bcompanion to\b"
+                           r"|\breader.s guide\b|\bcritical (essays|companion|guide)\b"
+                           r"|\bthe annotated\b|\bunauthori[sz]ed\b"),
+    ("a tie-in rather than the book itself",
+                           r"\bfilm wizardry\b|\bthe art of the film\b"
+                           r"|\bbehind the scenes\b|\bthe making of\b"
+                           r"|\bthe world of\b"),
+    ("a reference book rather than one you read",
+                           r"\bencyclopa?edia\b|\bno fear shakespeare\b"),
 ]
 
 # If a change to the patterns above suddenly holds back a chunk of the
@@ -254,6 +292,83 @@ def read_key(explicit=None):
     return "", ""
 
 
+def reapply_exclusions(args):
+    """Recompute excluded_reason for the catalogue already in Supabase."""
+    key, where = read_key(args.key_file)
+    if not key:
+        raise SystemExit("No secret key found. See --key-file.")
+    print(f"key from {where}\n")
+
+    head = {"apikey": key, "Authorization": "Bearer " + key,
+            "Accept": "application/json", "Content-Type": "application/json"}
+    base = os.environ.get("SUPABASE_URL", DEFAULT_URL).rstrip("/") + "/rest/v1/"
+
+    # Paged: PostgREST caps a response at 1,000 rows and says nothing
+    # about it, which is how two thirds of a catalogue gets reviewed and
+    # believed to be all of it.
+    rows, page = [], 0
+    while page < 20:
+        url = (base + "catalogue?select=id,title,author,excluded_reason"
+               f"&order=id.asc&limit=1000&offset={page * 1000}")
+        req = urllib.request.Request(url, headers=head)
+        with urllib.request.urlopen(req, timeout=30) as res:
+            got = json.load(res)
+        rows += got
+        if len(got) < 1000:
+            break
+        page += 1
+
+    changes = []
+    for r in rows:
+        want = excluded_reason(r)
+        if (want or None) != (r.get("excluded_reason") or None):
+            changes.append((r["id"], r.get("title") or "",
+                            r.get("excluded_reason"), want))
+
+    held_after = sum(1 for r in rows if excluded_reason(r))
+    print(f"{len(rows)} books in the catalogue, {held_after} held back after this "
+          f"({held_after / max(len(rows), 1):.2%}, ceiling {MAX_EXCLUDED:.0%})")
+
+    if held_after > len(rows) * MAX_EXCLUDED:
+        print(f"\nThat is more than {MAX_EXCLUDED:.0%} and is almost certainly a "
+              f"pattern that is too greedy rather than a catalogue full of "
+              f"companions. Nothing was sent. Check NOT_BOOKS.", file=sys.stderr)
+        raise SystemExit(1)
+
+    if not changes:
+        print("Nothing to change.")
+        return
+
+    print(f"\n{len(changes)} change(s):\n")
+    for _bid, title, was, want in sorted(changes, key=lambda c: c[1]):
+        if want and not was:
+            print(f"  HOLD BACK  {title[:52]:54} {want.replace('Not a book to recommend: ', '')}")
+        elif was and not want:
+            print(f"  RESTORE    {title[:52]:54} (no longer matches)")
+        else:
+            print(f"  REWORD     {title[:52]:54} {want.replace('Not a book to recommend: ', '')}")
+
+    if args.dry_run:
+        print("\n--dry-run: nothing was sent.")
+        return
+
+    done = 0
+    for bid, title, _was, want in changes:
+        url = base + "catalogue?id=eq." + urllib.parse.quote(bid)
+        req = urllib.request.Request(
+            url, data=json.dumps({"excluded_reason": want}).encode("utf-8"),
+            method="PATCH", headers={**head, "Prefer": "return=minimal"})
+        try:
+            with urllib.request.urlopen(req, timeout=30):
+                done += 1
+        except Exception as err:
+            print(f"  could not update {title}: {err}", file=sys.stderr)
+
+    print(f"\n{done} of {len(changes)} written. "
+          f"netlify/lib/catalogue.mjs filters these out at load, so the engine "
+          f"never sees them.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true",
@@ -262,7 +377,19 @@ def main():
                     help="a file holding SUPABASE_SECRET_KEY=... "
                          "(default: ~/bookstore-crm/.env)")
     ap.add_argument("--data", default=str(CRM), help=f"where books.json is (default {CRM})")
+    ap.add_argument("--exclusions-only", action="store_true",
+                    help="re-apply NOT_BOOKS to the catalogue already in "
+                         "Supabase and write nothing else")
     args = ap.parse_args()
+
+    # A full push rewrites every column from books.json, which is the
+    # right thing when the catalogue has been rebuilt and the wrong thing
+    # when all that changed is a pattern above. This reads the live
+    # titles, recomputes the one column, and writes only that -- so it
+    # cannot touch cover_id, audience, or the eighteen books the CRM's
+    # books.json has gained since this catalogue was pushed.
+    if args.exclusions_only:
+        return reapply_exclusions(args)
 
     data = Path(args.data)
     books_file = data / "books.json"
