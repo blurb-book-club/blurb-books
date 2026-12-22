@@ -12,7 +12,8 @@
 import { rest, authUsers, blocklist, UNREACHABLE } from "./club.mjs";
 import { loadCatalogue } from "./catalogue.mjs";
 import { toCustomer, cardComplete } from "../engine/member.mjs";
-import { matchesFor } from "../engine/matching.js";
+import { matchesFor, moreInGenre, acclaimedFor } from "../engine/matching.js";
+import { allBooks } from "../engine/api.js";
 
 /* "A day after they sign up", with four hours of slack. The run is
    daily and not to the minute, so a strict 24 would mean somebody who
@@ -35,8 +36,25 @@ export const RECENT_DAYS = 30;
    to find out by having sent four hundred. */
 export const MAX_PER_RUN = 25;
 
-/* The engine's own cap is five, and the email is laid out for five.
-   Stated here so the two cannot disagree silently. */
+/* THREE full cards, not five.
+
+   The engine's own cap is five and the email used to show all five,
+   which made a long scroll where the fourth and fifth books were
+   strictly worse matches than the first three -- the list is sorted by
+   score, so the tail of it is by definition the part the engine is
+   least sure about. Three cards is the email; whatever else matched is
+   left for the next one.
+
+   The books below the cards ("More in Fantasy", the critics' picks)
+   are a different thing: one line each, no blurb, no button, so they
+   cost a reader almost nothing to skip and are drawn from a different
+   question entirely. */
+export const MAX_CARDS = 3;
+
+/* Kept as the old name so nothing that imports it breaks, and still
+   what the engine is asked for: scoring more than we show is how a
+   card that turns out to be unusable (no cover, no description) can be
+   replaced rather than leaving a hole. */
 export const MAX_BOOKS = 5;
 
 const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
@@ -125,42 +143,421 @@ export async function audience({ needBlocklist = true } = {}) {
   return { members, blockComplete: block.complete };
 }
 
-/* The one sentence the engine does not write for a Blurb reader.
 
-   matching.js leaves reasonForReader empty for a statedAuthor match on
-   purpose -- in the bookshop's email the opening line already says "you
-   said you would read anything by them", so a card line four rows down
-   said it twice. Blurb's opening line is whatever you wrote in the
-   console, which may say nothing of the kind, so the sentence has to
-   exist here or that book arrives with no reason at all. And it is the
-   one match type most worth explaining: it is the strongest signal
-   there is. */
-const STATED_AUTHOR = (author) =>
-  `You put ${author} on your reader card, and this is their newest`;
+/* ===================================================================
+   WHAT GOES IN ONE READER'S EMAIL
 
-/**
- * The books for one member, in the shape netlify/lib/email.mjs renders.
- *
- * Returns at most MAX_BOOKS, possibly none. None is not an error: a
- * reader whose card is all poetry in a month with no new poetry gets no
- * email, and that is the right outcome.
- */
-export async function picksFor(shelf, address) {
+   Three full cards, a short list under them, the critics' picks, and
+   enough about each book that the email builder has to make no
+   decisions of its own. The builder draws; this file decides.
+
+   The split matters because of the test send and the dry run: all
+   three paths -- the daily send, "send it to me", and "who would get
+   this?" -- come through here, so what you preview is what arrives.
+   =================================================================== */
+
+import { REC, reasonLine, fill } from "./reccopy.mjs";
+
+/* ---------- the one-line hook ----------
+
+   The first sentence of the book's own description, not the first 120
+   characters of it. A description cut mid-clause reads as broken
+   software; a first sentence reads as a blurb, because that is what it
+   is -- publishers write the first sentence to do this job.
+
+   Then trimmed, at a word boundary, if that sentence is long. */
+const HOOK_CHARS = 120;
+
+/* Finding the full stop is easy. Knowing WHICH full stops end a
+   sentence is the whole problem: "Mr. Norrell has a secret." has two,
+   and only the second one is the end of anything.
+
+   A length floor was the first attempt and it was wrong. It threw away
+   every genuinely short opening sentence -- "Mr. Norrell has a secret."
+   is twenty-five characters and is a better hook than anything that
+   could follow it -- and it kept the abbreviations anyway whenever
+   they happened to fall far enough into the paragraph. So the test is
+   on the WORD before the stop, which is the thing that actually
+   distinguishes the two cases. */
+const ABBREV = /^(mr|mrs|ms|dr|prof|st|jr|sr|vs|etc|no|vol|eg|ie|ca|op|ed)$/i;
+
+function firstSentence(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  if (!t) return "";
+
+  const re = /[.!?](?=\s|$)/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const word = t.slice(0, m.index).split(" ").pop().replace(/[^A-Za-z]/g, "");
+    if (ABBREV.test(word)) continue;
+    /* A single capital before the stop is an initial: J. R. R. Tolkien,
+       A. S. Byatt, M. John Harrison. */
+    if (/^[A-Z]$/.test(word)) continue;
+    return t.slice(0, m.index + 1);
+  }
+  /* No sentence end anywhere: some descriptions are one long clause. */
+  return t;
+}
+
+/* Below this, cutting at the last space would leave a stub rather than
+   a phrase, so the hard character cut is the lesser evil. */
+const MIN_PHRASE = 40;
+
+export function hook(text, limit = HOOK_CHARS) {
+  const sentence = firstSentence(text);
+  if (!sentence) return "";
+  if (sentence.length <= limit) return sentence;
+
+  /* Cut one character past the limit so that a word ending exactly on
+     it is kept whole rather than losing its last letter. */
+  const cut = sentence.slice(0, limit + 1);
+  const space = cut.lastIndexOf(" ");
+  const kept = space > MIN_PHRASE ? cut.slice(0, space) : sentence.slice(0, limit);
+  /* Trailing punctuation before an ellipsis reads as a stutter. */
+  return kept.replace(/[\s,;:.!?—-]+$/, "") + "…";
+}
+
+/* ---------- the rating line ----------
+
+   "4.24 from 65,873 ratings", and only when enough people have said
+   so. 786 of the catalogue's 1,292 books carry a Goodreads rating, and
+   the ones that do not are mostly this year's releases -- the exact
+   books this email is about -- so a missing rating is normal and the
+   line is simply absent rather than apologised for.
+
+   Ten is low as a floor, but it is the floor the bookshop email uses
+   and these are the same numbers; what it excludes is the handful of
+   books with two ratings and an average of 5.00, which is the case
+   that would mislead. */
+const MIN_VOTES = 10;
+
+function ratingOf(book) {
+  const votes = Number(book.goodreadsVotes) || 0;
+  const value = Number(book.goodreadsRating) || 0;
+  if (votes < MIN_VOTES || !value) return null;
+  return { value, votes };
+}
+
+/* ---------- one engine match -> one card ----------
+
+   The engine speaks in its own vocabulary ("statedAuthor", "similar",
+   "genre"); reccopy.mjs speaks in sentences. This is the only place
+   the two meet, so a renamed signal breaks here loudly rather than
+   quietly producing a card with no reason on it.
+
+   `nth` counts how many cards of this same kind have been drawn
+   already, which is what makes two similar-match cards read
+   differently. */
+function reasonFor(match, nth) {
+  const b = match.book;
+
+  switch (match.type) {
+    case "statedAuthor":
+      return { kind: "statedAuthor", nth,
+               values: { author: b.author, title: b.title } };
+
+    case "statedBook":
+      return { kind: "statedBook", nth,
+               /* THEIR book, never the one being recommended. */
+               values: { title: match.sourceTitle || "" } };
+
+    case "similar": {
+      const from = Array.isArray(match.sourceAuthors) ? match.sourceAuthors : [];
+      const both = from.length > 1;
+      return { kind: both ? "similarBoth" : "similar", nth,
+               values: { author: match.sourceAuthor || from[0] || b.author,
+                         other: from[1] || "" } };
+    }
+
+    case "genre":
+      return { kind: "genre", nth, values: { genre: b.genre || "" } };
+
+    /* Not an engine type: the fill-in below invents it. */
+    case "club":
+      return { kind: "club", nth, values: {} };
+
+    default:
+      /* An unknown signal still gets a card, just an unexplained one.
+         Better a book with no line under it than no email. */
+      return { kind: "", nth, values: {} };
+  }
+}
+
+/** One catalogue book, in the shape the email builder draws. */
+function toCard(book, reason) {
+  return {
+    id:          book.id,
+    title:       book.title || "",
+    author:      book.author || "",
+    year:        book.year || null,
+    genre:       book.genre || "",
+
+    /* Two cover ids. coverIdEn is an English edition, filled in by
+       tools/english_covers.py; coverId is whatever Open Library serves
+       as the work's default, which for Magician is the German jacket.
+       The builder prefers the first and falls back to the second. */
+    coverId:     book.coverId || null,
+    coverIdEn:   book.coverIdEn || null,
+
+    goodreadsId: book.goodreadsId || "",
+    hook:        hook(book.description || ""),
+    rating:      ratingOf(book),
+
+    reason:      reasonLine(reason.kind, reason.nth, reason.values),
+    reasonKind:  reason.kind,
+
+    /* Carried, not rendered: the console's dry run shows which signal
+       produced each book, which is the thing worth looking at when a
+       recommendation reads oddly. */
+    type:        book.__type || reason.kind,
+  };
+}
+
+/* ---------- the club's own favourites ----------
+
+   The fill-in, for a reader the engine found fewer than three books
+   for. An email with one card and a lot of white space reads as
+   broken; three cards where the third says plainly "loved by other
+   Blurb readers" reads as a book club.
+
+   Highest-rated by MEMBERS, from their shelves -- not the catalogue's
+   own ratings, which are Goodreads' and have nothing to do with Blurb.
+   A book two members both gave five stars beats a book one member gave
+   five stars, because agreement is the signal; the average breaks the
+   tie.
+
+   Only books the catalogue knows are used, because a card needs a
+   cover and a hook and the shelf carries neither. */
+const CLUB_LIKED = 4;
+
+const authorKey = (s) => String(s || "").trim().toLowerCase();
+const titleKey  = (t, a) => `${authorKey(t)}|${authorKey(a)}`;
+
+export async function clubFavourites({ skipIds = new Set(), skipAuthors = new Set(), want = 1 } = {}) {
+  if (want <= 0) return [];
+
+  const shelves = await rest.select("shelves", "?select=user_id,items");
+  const tally = new Map();
+
+  for (const row of shelves || []) {
+    const items = Array.isArray(row.items) ? row.items : [];
+    /* One member, one vote per book. A shelf should not carry the same
+       title twice, but it is cheap to not depend on that. */
+    const seen = new Set();
+    for (const it of items) {
+      if (!it || typeof it !== "object") continue;
+      const stars = Number(it.s) || 0;
+      const title = String(it.t || "").trim();
+      const author = String(it.a || "").trim();
+      if (stars < CLUB_LIKED || !title || !author) continue;
+      const key = titleKey(title, author);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const at = tally.get(key) || { title, author, readers: 0, stars: 0 };
+      at.readers += 1;
+      at.stars += stars;
+      tally.set(key, at);
+    }
+  }
+
+  if (!tally.size) return [];
+
+  /* Resolve against the catalogue, which is already in memory. */
+  const byTitle = new Map();
+  for (const b of allBooks()) {
+    const key = titleKey(b.title, b.author);
+    if (!byTitle.has(key)) byTitle.set(key, b);
+  }
+
+  const ranked = [...tally.values()]
+    .sort((a, b) => (b.readers - a.readers)
+                 || ((b.stars / b.readers) - (a.stars / a.readers)));
+
+  const out = [];
+  for (const row of ranked) {
+    if (out.length >= want) break;
+    const book = byTitle.get(titleKey(row.title, row.author));
+    if (!book) continue;                         // not in the catalogue
+    if (skipIds.has(book.id)) continue;
+    if (skipAuthors.has(authorKey(book.author))) continue;
+    skipAuthors.add(authorKey(book.author));     // one author per email
+    out.push(book);
+  }
+  return out;
+}
+
+/* ---------- the lead signal ----------
+
+   Which of the two subject lines is true, and which opening sentence
+   goes under the greeting. Both come from the SAME place -- the
+   strongest match -- so the inbox and the first line of the email
+   cannot tell a reader two different stories.
+
+   `author` is always somebody they actually named. That is the whole
+   care in this function: "If you like Robin Hobb" is a claim, and it
+   is only allowed to appear for a reader with Robin Hobb on their
+   card. When the lead itself does not name an author -- a genre match,
+   or the club fill-in -- it falls back to the first author on their
+   reader card, which they did name. */
+function leadFrom(match, customer) {
+  const named = (customer.favouriteAuthors || [])[0] || "";
+
+  if (!match) return { kind: "club", author: named, title: "" };
+  const b = match.book;
+
+  switch (match.type) {
+    case "statedAuthor":
+      return { kind: "statedAuthorNew", author: b.author, title: b.title };
+    case "statedBook":
+      return { kind: "lovedBook", author: b.author, title: match.sourceTitle || b.title };
+    case "similar":
+      return { kind: "statedAuthorNone",
+               author: match.sourceAuthor || named || b.author, title: b.title };
+    case "genre":
+      return { kind: "genre", author: named || b.author, title: b.title };
+    default:
+      return { kind: "club", author: named || b.author, title: b.title };
+  }
+}
+
+/* Which opening sentences already name the thing a card's reason line
+   would name. A reader told "Robin Hobb has a new one out: Assassin's
+   Fate." does not need "Robin Hobb's newest" six lines below it. */
+const ECHOES = {
+  statedAuthorNew:  "statedAuthor",
+  statedAuthorNone: "similar",
+  lovedBook:        "statedBook",
+};
+
+/* ---------- the whole email, as data ----------
+
+   Everything netlify/lib/recemail.mjs needs and nothing it has to work
+   out for itself. Returns null picks rather than throwing when a reader
+   matches nothing at all; the caller decides what that means.
+   =================================================================== */
+export async function packageFor(shelf, address) {
   await loadCatalogue();
 
   const customer = toCustomer(shelf, address);
-  const matches = matchesFor(customer) || [];
+  const matches = (matchesFor(customer) || []).slice(0, MAX_BOOKS);
 
-  return matches.slice(0, MAX_BOOKS).map((m) => ({
-    id:      m.book.id,
-    title:   m.book.title,
-    author:  m.book.author,
-    coverId: m.book.coverId,
-    reason:  m.reasonForReader
-             || (m.type === "statedAuthor" ? STATED_AUTHOR(m.book.author) : ""),
-    /* Not rendered. Carried so the console's dry run can show which
-       signal produced each book, which is the thing worth looking at
-       when a recommendation reads oddly. */
-    type:    m.type,
-  }));
+  /* ---------- the three cards ---------- */
+  const counted = new Map();          // reason kind -> how many drawn
+  const cards = [];
+  const usedIds = new Set();
+  const usedAuthors = new Set();
+  const usedMatches = [];
+
+  for (const m of matches) {
+    if (cards.length >= MAX_CARDS) break;
+    const b = m.book;
+    if (!b || usedIds.has(b.id)) continue;
+    /* One author per email, counted across every section. Two cards by
+       the same writer is the email arguing with itself about which of
+       their books to read. */
+    if (usedAuthors.has(authorKey(b.author))) continue;
+
+    const nth = counted.get(m.type) || 0;
+    const reason = reasonFor(m, nth);
+    counted.set(m.type, nth + 1);
+
+    usedIds.add(b.id);
+    usedAuthors.add(authorKey(b.author));
+    usedMatches.push(m);
+    cards.push(toCard({ ...b, __type: m.type }, reason));
+  }
+
+  /* ---------- the fill-in ----------
+     Fewer than three, so the club's favourites make up the number. */
+  let filled = 0;
+  if (cards.length < MAX_CARDS) {
+    const extra = await clubFavourites({
+      skipIds: usedIds, skipAuthors: usedAuthors,
+      want: MAX_CARDS - cards.length,
+    });
+    for (const b of extra) {
+      const nth = counted.get("club") || 0;
+      counted.set("club", nth + 1);
+      usedIds.add(b.id);
+      cards.push(toCard({ ...b, __type: "club" }, { kind: "club", nth, values: {} }));
+      filled++;
+    }
+  }
+
+  if (!cards.length) return { cards: [], lead: null, alsoRead: [], critics: [], genre: "" };
+
+  /* ---------- the lead ---------- */
+  const lead = leadFrom(usedMatches[0], customer);
+  /* Every card the engine produced came from the same reader, so the
+     first one is the only card whose reason the opening can repeat. */
+  if (cards[0] && ECHOES[lead.kind] === cards[0].reasonKind) cards[0].echoesOpening = true;
+
+  /* ---------- the bottom half ----------
+     moreInGenre takes the lead BOOK, not the lead signal: "more in
+     Fantasy" is about the shelf the first card sits on. acclaimedFor
+     takes the reader's own ticked genres instead, because ten of the
+     eleven books a prize named this year are literary fiction and a
+     crime reader's tail would otherwise never show one. */
+  const shownBooks = cards.map((c) => ({ id: c.id, author: c.author }));
+  const leadBook = usedMatches[0] ? usedMatches[0].book : null;
+
+  let alsoRead = [];
+  let critics = [];
+  try {
+    alsoRead = (moreInGenre(customer, leadBook, shownBooks) || [])
+      .map(({ book, kind }) => tailItem(book, kind));
+    critics = (acclaimedFor(customer, [...shownBooks, ...alsoRead.map((t) => ({ id: t.id, author: t.author }))]) || [])
+      .map((book) => tailItem(book, "acclaim"));
+  } catch {
+    /* A thin shelf or a reader with no genres: the sections are simply
+       absent. Never a reason to lose the three cards above them. */
+    alsoRead = alsoRead || [];
+    critics = [];
+  }
+
+  return {
+    cards,
+    lead,
+    alsoRead,
+    critics,
+    /* The heading over the short list. The lead card's shelf, because
+       that is the shelf moreInGenre drew from. */
+    genre: (cards[0] && cards[0].genre) || "",
+    filledWithClubFavourites: filled,
+  };
 }
+
+/* One line in the bottom half. No hook and no button: these are one
+   line each by design, and five of the eleven acclaimed books have no
+   description anywhere to hook from. */
+function tailItem(book, kind) {
+  return {
+    id:          book.id,
+    title:       book.title || "",
+    author:      book.author || "",
+    coverId:     book.coverId || null,
+    coverIdEn:   book.coverIdEn || null,
+    goodreadsId: book.goodreadsId || "",
+    rating:      ratingOf(book),
+    /* Being named by a publication outranks a rating, because it is a
+       reason rather than a number. */
+    tag:         book.acclaim ? String(book.acclaim.label || "")
+               : kind === "gem" ? REC.gemTag : "",
+    kind,
+  };
+}
+
+/**
+ * The books for one member, flat, in the order they appear.
+ *
+ * Kept because the console's dry run asks "what would this person
+ * get?" and wants a list, not a layout. The daily send and the test
+ * send use packageFor().
+ */
+export async function picksFor(shelf, address) {
+  const pack = await packageFor(shelf, address);
+  return pack.cards;
+}
+
+/* Re-exported so the email builder has one import rather than two. */
+export { REC, fill };
