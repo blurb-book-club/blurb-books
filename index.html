@@ -701,17 +701,30 @@
           <h2 class="h2" style="font-size:1.6rem">Your shelf</h2>
           <span class="muted" id="pcount"></span>
         </div>
-        <div class="shelftabs" role="tablist" aria-label="Your shelf">
-          <button class="shelftab" type="button" role="tab" id="ptab-reviewed"
-                  data-tab="reviewed" aria-selected="true"
-                  aria-controls="pgrid">Reviewed</button>
-          <button class="shelftab" type="button" role="tab" id="ptab-recommended"
-                  data-tab="recommended" aria-selected="false" tabindex="-1"
-                  aria-controls="pgrid">Recommended</button>
-          <button class="shelftab" type="button" role="tab" id="ptab-want"
-                  data-tab="want" aria-selected="false" tabindex="-1"
-                  aria-controls="pgrid">Want to read</button>
-        </div>
+        <!-- The tablist and the add button sit side by side but the
+               button is not inside the tablist: a control that is not a
+               tab inside role="tablist" is announced as "tab 4 of 4",
+               and this one opens a form on another page. -->
+          <div class="shelfbar">
+            <div class="shelftabs" role="tablist" aria-label="Your shelf">
+              <button class="shelftab" type="button" role="tab" id="ptab-reviewed"
+                      data-tab="reviewed" aria-selected="true"
+                      aria-controls="pgrid">Reviewed</button>
+              <button class="shelftab" type="button" role="tab" id="ptab-recommended"
+                      data-tab="recommended" aria-selected="false" tabindex="-1"
+                      aria-controls="pgrid">Recommended</button>
+              <button class="shelftab" type="button" role="tab" id="ptab-want"
+                      data-tab="want" aria-selected="false" tabindex="-1"
+                      aria-controls="pgrid">Want to read</button>
+              </div>
+            <!-- Adding a book is the one thing this page cannot do: the
+                 composer lives on Beyond the Blurb. This is the shortcut,
+                 and it follows whichever shelf you are looking at rather
+                 than always meaning "recommend". Shown only on your own
+                 shelf -- paintShelf unhides it. -->
+            <button class="shelfplus" type="button" id="ptab-add" hidden
+                    aria-label="Add a book to this shelf" title="Add a book">+</button>
+          </div>
         <div class="covergrid" id="pgrid" role="tabpanel" aria-labelledby="ptab-reviewed"></div>
         <p class="muted" id="pempty" hidden></p>
       </section>

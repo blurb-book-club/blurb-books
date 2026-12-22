@@ -571,7 +571,27 @@ button.chip:disabled{cursor:default;opacity:.55}
 /* Three tabs over one grid. Pills rather than underlines, because every
    other chooser on this site is a pill and the nav is three feet above
    this one. */
+/* The tabs and the add button on one line, the button pushed to the far
+   end so it reads as a separate action rather than a fourth shelf.
+
+   .shelfplus and not .shelfadd: that name was already taken, by the
+   "want to read" button inside a shelf card, and reusing it would have
+   restyled every one of those into a 34px circle. */
+.shelfbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.shelfbar .shelftabs{flex:1 1 auto}
+
 .shelftabs{display:flex;flex-wrap:wrap;gap:6px}
+
+/* Deliberately quieter than a .shelftab: no fill, a thinner border and
+   the muted ink, so it is findable without competing with the shelf it
+   sits above. It earns its colour on hover. */
+.shelfplus{font:inherit;font-weight:800;font-size:1.15rem;line-height:1;cursor:pointer;
+  width:34px;height:34px;flex:0 0 auto;display:grid;place-items:center;
+  padding:0;border:2.5px solid var(--rule);border-radius:999px;
+  background:var(--card);color:var(--muted);
+  transition:background .15s ease,color .15s ease,border-color .15s ease}
+.shelfplus:hover{background:var(--hi);color:var(--ink-deep);border-color:var(--ink)}
+.shelfplus:focus-visible{outline:3px solid var(--ink-deep);outline-offset:2px}
 .shelftab{font:inherit;font-weight:800;font-size:.82rem;cursor:pointer;
   padding:9px 15px;border:2.5px solid var(--rule);border-radius:999px;
   background:var(--card);color:var(--ink);line-height:1}
