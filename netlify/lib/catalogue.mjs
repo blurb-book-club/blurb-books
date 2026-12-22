@@ -53,6 +53,18 @@ function toBook(row) {
     published:       row.published || "",
     series:          row.series || "",
     coverId:         row.cover_id,
+
+    /* The cover of an edition Open Library files under English, filled
+       in by tools/english_covers.py (007_english_covers.sql adds the
+       column). cover_id above is the WORK's default cover, and a work is
+       every edition in every language -- for Raymond E. Feist's Magician
+       that default is the German jacket.
+
+       Undefined rather than null until the migration has been run, which
+       is why this is coalesced here and not left to the caller: the
+       email prefers coverIdEn and falls back to coverId, so a catalogue
+       that has never been checked keeps exactly the covers it has. */
+    coverIdEn:       row.cover_id_en || null,
     genre:           row.genre,
     subjects:        row.subjects || [],
 
