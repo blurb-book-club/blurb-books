@@ -1012,6 +1012,19 @@
       b.textContent = n ? label + " (" + n + ")" : label;
     });
 
+    /* The add button belongs to your own shelf only -- there is no
+       adding to somebody else's -- and it says what it will do, which
+       depends on which shelf you are looking at. */
+    var add = $(prefix + "tab-add");
+    if (add) {
+      add.hidden = !mine;
+      add.dataset.tab = which;
+      add.title = which === "want" ? "Find a book to add"
+                : which === "recommended" ? "Recommend a book"
+                : "Write a review";
+      add.setAttribute("aria-label", add.title);
+    }
+
     grid.textContent = "";
     if (!books.length) {
       var p = document.createElement("p");
@@ -3497,7 +3510,29 @@
       : "A book you want to recommend, without writing anything.";
   }
 
-  if ($("tabreview")) $("tabreview").addEventListener("click", function(){ showComposerTab("review"); });
+  /* The + on your own shelf. The composer lives on Beyond the Blurb and
+       the shelf grid on your profile, so this navigates rather than
+       scrolls -- and it reuses the existing tab buttons rather than
+       calling showComposerTab directly, so whatever those buttons do
+       today, the + does the same.
+
+       "Want to read" has no composer: a book joins that shelf from a
+       book card, so the + sends you where the cards are. */
+    if ($("ptab-add")) $("ptab-add").addEventListener("click", function(){
+      var which = this.dataset.tab || "reviewed";
+      if (which === "want") { location.hash = "#recs"; return; }
+      location.hash = "#blurb";
+      /* After the hash change, so the page is on screen before the form
+         under it is swapped, focused and scrolled to. */
+      setTimeout(function(){
+        var b = $(which === "recommended" ? "tabrec" : "tabreview");
+        if (b) { b.click(); b.focus(); }
+        var box = $("whatnow");
+        if (box && box.scrollIntoView) box.scrollIntoView({ behavior:"smooth", block:"center" });
+      }, 0);
+    });
+
+    if ($("tabreview")) $("tabreview").addEventListener("click", function(){ showComposerTab("review"); });
   if ($("tabrec"))    $("tabrec").addEventListener("click", function(){ showComposerTab("rec"); });
 
   var recForm = $("recform");
