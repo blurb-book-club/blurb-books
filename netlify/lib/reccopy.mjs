@@ -86,14 +86,23 @@ export const REC = {
        similar  everything else: no new book from their authors, so the
                 email is "what readers of your authors go on to love" */
   subject: {
-    newBook: "{author} has something new, {first}",
+    /* These two used to differ. The first read "{author} has something
+       new, {first}", which claimed news -- and a reader who wrote that
+       author onto their own card is usually the last person who needs
+       to be told. Naming an author is what following an author looks
+       like. So both now say the same thing.
+
+       They are kept as separate keys rather than merged into one
+       because they answer different questions, and the day one of them
+       should change it should be changeable on its own. */
+    newBook: "If you like {author}, {first}…",
     similar: "If you like {author}, {first}…",
 
     /* The same two for somebody who joined without giving a name.
        Without these, fill() would leave the literal "{first}" sitting
        in the subject line, which is the most visible place in the whole
        email for it to be. */
-    newBookNoName: "{author} has something new",
+    newBookNoName: "If you like {author}…",
     similarNoName: "If you like {author}…",
   },
 
@@ -134,8 +143,21 @@ export const REC = {
      the author, say so — the card line underneath is what would have
      to come back. */
   opening: {
-    /* They named this author, and the author has published. */
-    statedAuthorNew:  "{author} has a new one out: {title}.",
+    /* They named this author, and the author has published.
+
+       This does not break the news. Richard Osman is on Kayleigh's
+       reader card, so Richard Osman's new one is the single book she
+       was always going to hear about without us; an email that leads
+       with it has spent its best line telling her something she knows.
+       The sentence mentions the release and moves straight to the part
+       that might be new.
+
+       The book itself still leads the cards. It is still the strongest
+       match on the card, and hiding it to avoid saying something she
+       may already know would cost her the better email to save the
+       sentence. {title} is no longer named here -- the preview line
+       and the first card both carry it. */
+    statedAuthorNew:  "The new {author} is out, and here is what else looked like yours.",
 
     /* They named this author and there is nothing new from them, so
        the email is built out of what that author's readers go on to
