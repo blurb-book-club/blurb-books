@@ -286,8 +286,20 @@ export function subjectFor(lead, firstName) {
   const v = { author: (lead && lead.author) || "", first: firstName || "" };
 
   if (!v.author) {
-    /* No author to name at all: a reader whose card we could not read.
-       Neither subject works, so the old flat one does. */
+    /* No author to name. Two different readers end up here and they
+       want two different subjects.
+
+       One ticked genres and named nobody, which is a perfectly good
+       reader card -- it just is not an author-shaped one. They get a
+       subject about the shelf the books came off, which is the true
+       thing we know about them. */
+    const genre = (lead && lead.genre) || "";
+    if (genre) {
+      return fill(firstName ? REC.subject.genre : REC.subject.genreNoName,
+                  { genre, first: firstName || "" });
+    }
+    /* The other told us nothing we could read at all, so the flat one
+       is the honest one. */
     return "Books handpicked for you";
   }
   if (!firstName) {
