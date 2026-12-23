@@ -104,6 +104,14 @@ export const REC = {
        email for it to be. */
     newBookNoName: "If you like {author}…",
     similarNoName: "If you like {author}…",
+
+    /* A reader who ticked genres and named no author. There is no
+       "if you like X" to write, because they never told us an X, and
+       borrowing one from the books we picked would be putting words
+       in their mouth. So the subject says the true thing instead:
+       which shelf these came off. */
+    genre:       "New in {genre}, {first}",
+    genreNoName: "New in {genre}",
   },
 
   /* THE PREVIEW LINE is the grey text an inbox shows after the
@@ -230,9 +238,15 @@ export const REC = {
       "For anyone who loved {title}",
     ],
 
-    /* The genres they ticked on the card. */
+    /* The genres they ticked on the card.
+
+       Not "which you read a lot of". They ticked a box on a form; they
+       never said how much of it they read, and a line that tells a
+       reader what their own habits are is a guess wearing the clothes
+       of a fact. The shelf is the true part, so the shelf is all it
+       says. */
     genre: [
-      "New in {genre}, which you read a lot of",
+      "New in {genre}",
       "Just in on the {genre} shelf",
       "One of the better new things in {genre}",
     ],
