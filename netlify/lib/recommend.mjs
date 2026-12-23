@@ -11,7 +11,7 @@
 
 import { rest, authUsers, blocklist, UNREACHABLE } from "./club.mjs";
 import { loadCatalogue } from "./catalogue.mjs";
-import { toCustomer, cardComplete } from "../engine/member.mjs";
+import { toCustomer } from "../engine/member.mjs";
 import { matchesFor, moreInGenre, acclaimedFor } from "../engine/matching.js";
 import { allBooks } from "../engine/api.js";
 
@@ -86,6 +86,37 @@ const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
  * blocklistUnknown so the console can say plainly that this one
  * condition has not been tested rather than implying it passed.
  */
+/* Enough of a reader card to build an email from.
+
+   The engine's own cardComplete() wants genres AND at least one named
+   author, and this used to use it. That cost Luca his email. He ticked
+   Biography & memoir, History & politics, Literary fiction and Science
+   & ideas and named nobody, and the engine builds him three cards, two
+   tail sections and a critics list out of the genres alone -- a whole
+   email, already, sitting unsent because of a field he left blank.
+
+   Of eleven members, three named an author. Holding the other eight
+   back until they fill in a box they have already walked past is a
+   rule that protects nobody and silences the thing the club is for.
+
+   Genres alone are a weaker signal and the email says so rather than
+   hiding it: the subject names the shelf instead of an author, the
+   opening is "a few new arrivals from the shelves you said you read",
+   and every card reason is genre-shaped. Nothing in it claims to know
+   more about them than they told us.
+
+   cardComplete() is NOT changed. It lives in netlify/engine, which is
+   a copy of the CRM's and is not edited here, and it is still exactly
+   right for what admin-test.mjs asks it: which admin's card is rich
+   enough to stand in for somebody else's in a test send. The question
+   "can this card carry an email" and the question "is this card
+   filled in" are different questions, and they now have different
+   functions. */
+export function cardUsable(shelf) {
+  const genres = Array.isArray(shelf.genres) ? shelf.genres : [];
+  return genres.length > 0;
+}
+
 export async function audience({ needBlocklist = true } = {}) {
   const due = await rest.select(
     "shelves",
@@ -130,7 +161,7 @@ export async function audience({ needBlocklist = true } = {}) {
        not say they want email. member_prefs.email_ok is the only thing
        that says that, and it is the one that has to be true. */
     if (!optedIn.has(shelf.user_id)) return verdict("did not tick the box for recommendations");
-    if (!cardComplete(shelf)) return verdict("reader card has no authors or no genres");
+    if (!cardUsable(shelf)) return verdict("reader card has no genres");
 
     return {
       shelf, address, ok: true, why: "",
@@ -414,7 +445,20 @@ function leadFrom(match, customer) {
       return { kind: "statedAuthorNone",
                author: match.sourceAuthor || named || b.author, title: b.title };
     case "genre":
-      return { kind: "genre", author: named || b.author, title: b.title };
+      /* author stays EMPTY when the reader named nobody, and the genre
+         comes with it.
+
+         It used to fall back to b.author -- the author of whichever
+         book happened to score first -- and the subject line then read
+         "If you like John Green, Luca…" to a reader who has never
+         mentioned John Green in his life. That template means "you
+         told us about this author". Filling it with an author we chose
+         ourselves turns a personal line into a false one, and a reader
+         who notices has been given a reason to distrust every other
+         sentence in the email.
+
+         subjectFor() now writes a genre subject when this is empty. */
+      return { kind: "genre", author: named, title: b.title, genre: b.genre || "" };
     default:
       return { kind: "club", author: named || b.author, title: b.title };
   }
