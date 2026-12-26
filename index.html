@@ -747,19 +747,20 @@
 <footer class="foot">
   <div class="wrap">
     <span class="copyline">BLURB. Book Club</span>
-    <!-- The Instagram mark, taken out until there is an account behind it.
+    <!-- The Instagram mark, back now that there is an account behind it.
 
-         It pointed at https://instagram.com/ -- not a handle, Instagram's
-         own front door -- so anybody clicking it on launch day landed
-         nowhere and learned the club does not quite exist yet. A missing
-         icon says nothing; a broken one says something wrong.
+         It used to point at https://instagram.com/ -- not a handle,
+         Instagram's own front door -- so anybody clicking it landed
+         nowhere and learned the club does not quite exist yet, which is
+         why it was commented out rather than deleted. A missing icon
+         says nothing; a broken one says something wrong.
 
-         Commented rather than deleted: the only thing it needs is the
-         real handle. Put it back by uncommenting and replacing the href.
-         The .iglink rules are still in style.css, untouched, so it will
-         look right the moment it returns.
-
-    <a class="iglink" href="https://instagram.com/blurbbookclub" target="_blank" rel="noopener noreferrer"
+         The handle is blurb_books_ and the trailing underscore is part
+         of it. Instagram answers 200 for a handle nobody has taken, so
+         a typo here does not fail loudly -- it quietly serves a login
+         wall to every visitor. Check the link by opening it, not by
+         checking the status code. -->
+    <a class="iglink" href="https://www.instagram.com/blurb_books_/" target="_blank" rel="noopener noreferrer"
        aria-label="Blurb on Instagram" title="Instagram">
       <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
         <rect x="2.4" y="2.4" width="19.2" height="19.2" rx="5.4"
@@ -768,7 +769,6 @@
         <circle cx="17.4" cy="6.6" r="1.45" fill="currentColor"/>
       </svg>
     </a>
-    -->
   </div>
 </footer>
 
