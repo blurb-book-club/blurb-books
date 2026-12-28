@@ -327,16 +327,50 @@
     return row;
   }
 
+  /* How many are shown. Twenty are asked for so that five can be
+     chosen: Open Library answers in its own relevance order, and
+     relevance alone used to put "El gran Gatsby" on the third tile for
+     anybody who typed "gatsby". */
+  var PICK_SHOW = 5, PICK_POOL = 20;
+
   function findBooks(title, author){
-    var q = "https://openlibrary.org/search.json?limit=5"
-          + "&fields=title,author_name,cover_i"
+    var q = "https://openlibrary.org/search.json?limit=" + PICK_POOL
+          /* language is every language this WORK has been published in,
+             not the language of one edition, so "eng" in it means an
+             English edition exists. readinglog_count is how many people
+             have the book on a shelf -- the nearest thing this API has
+             to "popular", and far better spread than ratings_count,
+             which is empty for most of what gets recommended here. */
+          + "&fields=title,author_name,cover_i,language,readinglog_count"
           + "&title=" + encodeURIComponent(title)
           + (author ? "&author=" + encodeURIComponent(author) : "");
     if(coverCache[q]) return Promise.resolve(coverCache[q]);
     return fetch(q).then(function(r){ return r.ok ? r.json() : {docs:[]}; })
       .then(function(d){
-        var out = (d.docs || [])
-          .filter(function(x){ return x && x.cover_i; })
+        var all = (d.docs || []).filter(function(x){ return x && x.cover_i; });
+
+        /* English editions first, then the most-read first within them.
+
+           DEMOTED, NOT DROPPED. Blurb has a Maltese shelf, and Sajf has
+           exactly one edition in one language. Filtering non-English out
+           would make a book like that unreachable from the picker -- it
+           could only ever be typed and kept with "use what I typed".
+           Pushed down, it is still there for the reader who wants it.
+
+           Array.prototype.sort is stable, which is what protects the
+           obscure: two books nobody has shelved both score zero and so
+           keep the order Open Library gave them, which is relevance.
+           Only books people have actually read can climb. */
+        var eng = [], rest = [];
+        all.forEach(function(x){
+          ((x.language || []).indexOf("eng") >= 0 ? eng : rest).push(x);
+        });
+        eng.sort(function(a, b){
+          return (b.readinglog_count || 0) - (a.readinglog_count || 0);
+        });
+
+        var out = eng.concat(rest)
+          .slice(0, PICK_SHOW)
           .map(function(x){
             return { c:x.cover_i, t:x.title || "", a:(x.author_name || [])[0] || "" };
           });
