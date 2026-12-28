@@ -467,10 +467,21 @@ function leadFrom(match, customer) {
 /* Which opening sentences already name the thing a card's reason line
    would name. A reader told "Robin Hobb has a new one out: Assassin's
    Fate." does not need "Robin Hobb's newest" six lines below it. */
+/* An opening that already said what the first card's line would say,
+   so the line is dropped and the email does not say it twice.
+
+   Both author kinds used to be in here. They came out when the author
+   openings changed: "Since you love {author}, we think you'll enjoy
+   these recommendations:" no longer carries the particular claim the
+   card line carries, so dropping the card line stopped removing a
+   repeat and started removing information -- the newest book's "{author}'s
+   newest" being the clearest loss. One sentence apiece now: the opening
+   says why the email, the card says why this book.
+
+   lovedBook stays, because its opening still names the reader's own
+   book and the card line under it would be the same sentence again. */
 const ECHOES = {
-  statedAuthorNew:  "statedAuthor",
-  statedAuthorNone: "similar",
-  lovedBook:        "statedBook",
+  lovedBook: "statedBook",
 };
 
 /* ---------- the whole email, as data ----------
