@@ -267,7 +267,10 @@
      matches or refuse them all. */
 
   var coverCache = {};
-  var pickList = [], pickIx = 0, pickChosen = null, pickTimer = null, pickFor = "";
+  var pickList = [], pickIx = 0, pickChosen = null, pickTimer = null, pickFor = "",
+      /* "none of these" is a decision, not a failed search, and the two
+         need different words underneath the box. */
+      pickRefused = false;
 
   function coverSrc(id, size){
     return "https://covers.openlibrary.org/b/id/" + encodeURIComponent(id)
@@ -348,40 +351,77 @@
       }, function(){ return []; });
   }
 
+  /* Every match at once.
+
+     It used to show one book with a "not this one?" button beside it,
+     so the second-best match was three presses away and the fifth was
+     never seen by anybody. Open Library is asked for five either way --
+     findBooks has always requested limit=5 and thrown four of them
+     away -- so showing all five costs nothing and turns a guess into a
+     choice.
+
+     The first is outlined because it is the one whose jacket the review
+     goes up with if nobody touches this. pickChosen has always defaulted
+     to it; the outline is the first time that has been visible as well
+     as true. */
   function drawPick(){
-    var prev = $("coverprev"), what = $("coverwhat");
-    prev.textContent = "";
+    var what = $("coverwhat"), list = $("covermatches");
+    list.textContent = "";
+
     if(!pickList.length){
       pickChosen = null;
-      prev.appendChild(blankCover({ t: vTitle.value.trim() }));
-      what.textContent = "No cover found for this one \u2014 it goes up with its title instead.";
-      /* Nothing to accept, so the label is not a button today. */
-      what.disabled = true;
-      $("covernext").hidden = true;
+      what.textContent = pickRefused
+        ? "Going up with the title you typed, and no jacket."
+        : "No match found \u2014 it goes up with the title you typed.";
       $("covernone").hidden = true;
       return;
     }
-    var m = pickList[pickIx % pickList.length];
-    pickChosen = m.c;
-    prev.appendChild(coverEl({ c:m.c, t:m.t }));
-    what.textContent = m.t + (m.a ? " \u2014 " + m.a : "");
-    what.disabled = false;
-    $("covernext").hidden = pickList.length < 2;
+
+    var on = pickIx % pickList.length;
+    pickChosen = pickList[on].c;
+    what.textContent = "Is it one of these? Keep typing to narrow it down.";
+
+    pickList.forEach(function(m, i){
+      var tile = document.createElement("button");
+      /* Inside #revform, so without this every tile submits the review. */
+      tile.type = "button";
+      tile.className = "match" + (i === on ? " is-on" : "");
+      tile.setAttribute("data-ix", i);
+      tile.setAttribute("aria-pressed", i === on ? "true" : "false");
+      tile.appendChild(coverEl({ c:m.c, t:m.t, a:m.a }));
+
+      var t = document.createElement("span");
+      t.className = "mt";
+      t.textContent = m.t || "Untitled";
+      tile.appendChild(t);
+
+      if(m.a){
+        var a = document.createElement("span");
+        a.className = "ma";
+        a.textContent = m.a;
+        tile.appendChild(a);
+      }
+      list.appendChild(tile);
+    });
+
     $("covernone").hidden = false;
   }
 
   function lookForCover(){
     var ti = vTitle.value.trim(), au = vAuthor.value.trim();
     var key = ti + "\u0000" + au;
-    if(!ti){ $("coverpick").hidden = true; pickList = []; pickChosen = null; pickFor = ""; return; }
+    if(!ti){
+      $("coverpick").hidden = true;
+      pickList = []; pickChosen = null; pickFor = ""; pickRefused = false;
+      return;
+    }
     if(key === pickFor) return;              /* nothing has changed */
     pickFor = key;
+    /* A fresh search, so an earlier refusal no longer applies. */
+    pickRefused = false;
     $("coverpick").hidden = false;
-    $("coverprev").textContent = "";
-    $("coverprev").appendChild(blankCover({ t:ti }));
-    $("coverwhat").textContent = "Looking for the cover\u2026";
-    $("coverwhat").disabled = true;
-    $("covernext").hidden = true;
+    $("covermatches").textContent = "";
+    $("coverwhat").textContent = "Looking this one up\u2026";
     $("covernone").hidden = true;
     findBooks(ti, au).then(function(list){
       if(pickFor !== key) return;            /* they kept typing */
@@ -2472,7 +2512,7 @@
     /* Keep the jacket it already had rather than looking it up again:
        the writer chose it once, possibly rejecting others to get it. */
     pickChosen = it.c || null;
-    pickList = []; pickIx = 0; pickFor = "";
+    pickList = []; pickIx = 0; pickFor = ""; pickRefused = false;
     $("coverpick").hidden = true;
 
     composerMode();
@@ -2485,7 +2525,7 @@
   function stopEditing(){
     editingReview = null;
     revForm.reset(); setStars(0);
-    pickList=[]; pickIx=0; pickChosen=null; pickFor="";
+    pickList=[]; pickIx=0; pickChosen=null; pickFor=""; pickRefused=false;
     $("coverpick").hidden = true;
     composerMode();
     revMsg.textContent = "";
@@ -2555,7 +2595,7 @@
   if(vTitle)  vTitle.addEventListener("blur", lookForCover);
   if(vAuthor) vAuthor.addEventListener("blur", lookForCover);
 
-  /* Taking the match.
+  /* Taking one of them.
 
      Until now the only thing this lookup could change was the jacket.
      Somebody who typed "gatsby" got the right cover sitting above a
@@ -2564,13 +2604,19 @@
      else's "The Great Gatsby" are two different books to every part of
      the site that reads them.
 
-     Pressing the match writes back what Open Library actually matched.
+     Pressing a tile writes back what Open Library actually matched.
      The author is only overwritten when there is one to write: a search
      can return a title with no author_name, and blanking out a name the
-     writer typed themselves would be worse than leaving it alone. */
-  $("coverwhat").addEventListener("click", function(){
-    if(!pickList.length) return;
-    var m = pickList[pickIx % pickList.length];
+     writer typed themselves would be worse than leaving it alone.
+
+     Delegated, because the tiles are rebuilt on every search. */
+  $("covermatches").addEventListener("click", function(e){
+    var tile = e.target.closest && e.target.closest("[data-ix]");
+    if(!tile) return;
+    var m = pickList[Number(tile.getAttribute("data-ix"))];
+    if(!m) return;
+
+    pickIx = Number(tile.getAttribute("data-ix"));
     if(m.t) vTitle.value = m.t;
     if(m.a) vAuthor.value = m.a;
     /* Those two fields just changed under the writer's hands, which to
@@ -2582,15 +2628,12 @@
     drawPick();
   });
 
-  $("covernext").addEventListener("click", function(){
-    if(!pickList.length) return;
-    pickIx = (pickIx + 1) % pickList.length;
-    drawPick();
-  });
-
   $("covernone").addEventListener("click", function(){
     /* A deliberate refusal, not a failed lookup: keep the row visible so
-       it is clear the choice was made, and stop offering alternatives. */
+       it is clear the choice was made, and stop offering alternatives.
+       The flag is what lets the line underneath say which of the two
+       happened instead of claiming nothing was found. */
+    pickRefused = true;
     pickList = []; pickChosen = null;
     drawPick();
   });

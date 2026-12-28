@@ -371,16 +371,15 @@
               <input id="vauthor" class="field" maxlength="80" autocomplete="off">
             </div>
           </div>
-          <div class="coverpick" id="coverpick" hidden>
-            <div id="coverprev"></div>
-            <div class="stack" style="gap:7px">
-              <button class="bookmatch" type="button" id="coverwhat"></button>
-              <div class="btns">
-                <button class="btn ghost" type="button" id="covernext"
-                  style="padding:8px 16px;font-size:.78rem" hidden>not this one?</button>
-                <button class="btn ghost" type="button" id="covernone"
-                  style="padding:8px 16px;font-size:.78rem" hidden>no cover</button>
-              </div>
+          <!-- Every match Open Library returned, not one at a time.
+               "many" because #recpick below wears .coverpick too and is
+               still the single-book version. -->
+          <div class="coverpick many" id="coverpick" hidden>
+            <span class="flabel" id="coverwhat" style="margin:0"></span>
+            <div class="matches" id="covermatches"></div>
+            <div class="btns" style="margin-top:11px">
+              <button class="btn ghost" type="button" id="covernone"
+                style="padding:8px 16px;font-size:.78rem" hidden>none of these</button>
             </div>
           </div>
 
