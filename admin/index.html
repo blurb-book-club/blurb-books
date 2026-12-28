@@ -102,6 +102,13 @@ button.ghost{background:#fff;color:var(--ink)}
 button.ghost:hover:not(:disabled){background:var(--ink-soft);color:var(--ink-deep)}
 button.danger{background:#fff;border-color:var(--warn);color:var(--warn)}
 button.sm{padding:7px 14px;font-size:13.5px}
+/* The subject of a past send opens it. A button and not an <a>, because
+   nothing is being navigated to -- but it has to look like the thing you
+   click, or nobody finds out the emails can be opened at all. */
+button.linky{background:none;border:0;padding:0;color:var(--ink);font-weight:800;
+  text-align:left;text-decoration:underline;text-underline-offset:3px;
+  text-decoration-color:var(--rule)}
+button.linky:hover{color:var(--ink-deep);text-decoration-color:var(--ink-deep)}
 .pick{display:block;border:1px solid var(--rule);border-radius:11px;padding:13px 15px;
       margin-bottom:9px;cursor:pointer}
 .pick:has(input:checked){border-color:var(--ink);background:var(--ink-soft)}
@@ -429,6 +436,24 @@ You get a shelf. You put books on it and say what you honestly thought — three
           <button class="ghost sm" id="reloadsent">Check again</button>
         </div>
         <div id="sentlist" style="margin-top:14px"></div>
+      </div>
+
+      <!-- One past email, opened from the list above.
+
+           Hidden until somebody asks for one. The list is the thing you
+           scan, and an email is 560px tall -- left open underneath it
+           permanently it would push the list off the screen, which is
+           the opposite of what this tab is for. -->
+      <div class="card" id="sentview" hidden style="margin-top:14px">
+        <div class="row" style="justify-content:space-between;align-items:baseline">
+          <div>
+            <h2 id="sentviewhead">The email</h2>
+            <p class="sub" id="sentviewsub" style="margin:0"></p>
+          </div>
+          <button class="ghost sm" id="sentviewclose">Close</button>
+        </div>
+        <div id="sentviewto" style="margin-top:12px"></div>
+        <iframe id="sentviewframe" title="The email that was sent" sandbox=""></iframe>
       </div>
     </section>
   </div>
@@ -1298,7 +1323,8 @@ async function loadSent() {
                     '" data-total="' + s.total + '">Carry on</button>'
                 : s.failed    ? '<span class="chip no">' + s.failed + " failed</span>"
                 : "";
-      return "<tr><td><b>" + esc(s.subject) + "</b>" +
+      return "<tr><td><button class=\"linky\" data-open=\"" + esc(s.id) + "\">" +
+        esc(s.subject) + "</button>" +
         (s.blocklistComplete ? "" :
           '<div style="font-size:12.5px;color:#B4541E">the unsubscribe list was ' +
           "only partly readable for this one</div>") +
@@ -1312,15 +1338,76 @@ async function loadSent() {
 
 $("reloadsent").addEventListener("click", loadSent);
 
-/* Carrying on an unfinished send from the list. Delegated, because the
-   rows are redrawn every time the list reloads. */
+/* Carrying on an unfinished send, and opening a past one. Delegated,
+   because the rows are redrawn every time the list reloads. */
 $("sentlist").addEventListener("click", function (e) {
-  var btn = e.target.closest && e.target.closest("[data-resume]");
+  if (!e.target.closest) return;
+
+  var open = e.target.closest("[data-open]");
+  if (open) { openSend(open.getAttribute("data-open")); return; }
+
+  var btn = e.target.closest("[data-resume]");
   if (!btn) return;
   if (SEND) return;
   document.querySelector('.tab[data-view="write"]').click();
   resume(btn.getAttribute("data-resume"), Number(btn.getAttribute("data-total")) || 0);
 });
+
+/* Opening one of them.
+
+   The list deliberately carries no HTML -- thirty emails' worth of
+   markup is a slow reply nobody reads -- so the email itself is fetched
+   only when somebody asks for a particular one. admin-history has
+   answered this request since it was written; until now nothing asked. */
+async function openSend(id) {
+  var card = $("sentview");
+  show(card, true);
+  $("sentviewhead").textContent = "The email";
+  $("sentviewsub").textContent = "Looking\u2026";
+  $("sentviewto").innerHTML = "";
+  $("sentviewframe").removeAttribute("srcdoc");
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+  var data;
+  try { data = await call("admin-history", { query: "?id=" + encodeURIComponent(id) }); }
+  catch (err) { $("sentviewsub").textContent = err.message; return; }
+
+  var s = data.send;
+  $("sentviewhead").textContent = s.subject || "(no subject)";
+  $("sentviewsub").textContent =
+    (AUDIENCE_NAME[s.audience] || s.audience) + " \u00b7 " + when(s.created_at) +
+    " \u00b7 sent by " + (s.sent_by_email || "the morning run");
+
+  /* Who it reached and who it did not. The first question anybody asks
+     about a past send is about one particular person, so the addresses
+     are listed rather than counted. recipients is what was intended and
+     delivered is what happened, so an address in the first and not the
+     second was never reached -- which is a different thing from failing,
+     and the usual sign of a send that stopped halfway. */
+  var done = {};
+  (s.delivered || []).forEach(function (d) { done[d.email] = d; });
+  var rows = (s.recipients || []).map(function (r) {
+    var d = done[r.email];
+    var mark = !d ? '<span class="chip off">not reached</span>'
+             : d.ok ? '<span class="chip yes">sent</span>'
+             : '<span class="chip no">failed</span>';
+    return '<tr><td class="mail">' + esc(r.email) + '</td>' +
+           '<td class="num">' + mark + "</td>" +
+           '<td class="num" style="color:#9AA2BC;font-size:13px">' +
+           esc(d && d.error ? d.error : "") + "</td></tr>";
+  }).join("");
+  $("sentviewto").innerHTML = rows
+    ? '<table><thead><tr><th>Who it went to</th><th class="num">State</th>' +
+      '<th class="num"></th></tr></thead><tbody>' + rows + "</tbody></table>"
+    : '<p class="empty">No recipients were recorded against this one.</p>';
+
+  /* srcdoc into a sandboxed frame, the same way the compose preview does
+     it. A sent email is still a document somebody else's templates built,
+     and it must not be able to run anything inside the console. */
+  $("sentviewframe").srcdoc = s.html || "";
+}
+
+$("sentviewclose").addEventListener("click", function () { show($("sentview"), false); });
 
 /* ---------- writing ---------- */
 
