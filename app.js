@@ -381,6 +381,7 @@
      o.box               the container, hidden until there is something
      o.label / o.list    the line of words, and where the tiles go
      o.mine              "use what I typed"
+     o.more              "show the others", for reopening a collapsed list
      o.loose             retry without the author when nothing is found
                          (findBooksLoose; what the recommend form and
                          the card fields have always done) */
@@ -393,7 +394,10 @@
       hold: function(){}, clear: function(){},
     };
     var S = { list:[], ix:0, cover:null, key:"", refused:false,
-              typed:null, explicit:false, applied:false, timer:null };
+              typed:null, explicit:false, applied:false, timer:null,
+              /* Collapsed to the one that was pressed. Only a deliberate
+                 press sets it -- see take(). */
+              only:false };
 
     function au(){ return o.author ? (o.author.value || "").trim() : ""; }
     function ti(){ return (o.title.value || "").trim(); }
@@ -412,8 +416,12 @@
     function mark(){
       var on = S.list.length ? S.ix % S.list.length : -1;
       var tiles = o.list.querySelectorAll(".match");
-      Array.prototype.forEach.call(tiles, function(t, i){
-        var is = i === on;
+      Array.prototype.forEach.call(tiles, function(t){
+        /* By data-ix, never by position. Once the list has collapsed
+           there is one tile sitting at position 0 while S.ix still says
+           2, and a positional test leaves the chosen book unmarked --
+           on exactly the slides where it matters most. */
+        var is = Number(t.getAttribute("data-ix")) === on;
         t.classList.toggle("is-on", is);
         t.setAttribute("aria-pressed", is ? "true" : "false");
       });
@@ -428,10 +436,20 @@
           ? "Going up with the words you typed, and no jacket."
           : "No match found \u2014 it goes up with the words you typed.";
         if(o.mine) o.mine.hidden = true;
+        if(o.more) o.more.hidden = true;
         return;
       }
-      o.label.textContent = "Is it one of these? Keep typing to narrow it down.";
+      /* Collapsed: the one that was chosen, named back to the reader.
+         A tick would say something happened; the title says what. */
+      var only = S.only ? S.ix % S.list.length : -1;
+      o.label.textContent = only >= 0
+        ? (S.list[only].t || "That one") + " it is. This is what goes up."
+        : "Is it one of these? Keep typing to narrow it down.";
+
       S.list.forEach(function(m, i){
+        /* Everything but the chosen one leaves, and the index it keeps
+           is its real one, so pressing it again still means itself. */
+        if(only >= 0 && i !== only) return;
         var tile = document.createElement("button");
         /* Every one of these sits inside a form. */
         tile.type = "button";
@@ -449,6 +467,8 @@
         o.list.appendChild(tile);
       });
       if(o.mine) o.mine.hidden = false;
+      /* The way back. Without it, changing your mind means retyping. */
+      if(o.more) o.more.hidden = !S.only || S.list.length < 2;
       mark();
     }
 
@@ -467,8 +487,23 @@
          and throwing the choice away. */
       S.key = keyNow();
       S.applied = true;
-      if(byHand) S.explicit = true;
-      mark();
+
+      /* A press collapses the list to the one pressed; the automatic
+         take that happens when results land does NOT. If it did, the
+         other four would be gone before anybody saw them and this would
+         hide the choice rather than confirm it.
+
+         draw() is safe here and not in the automatic case: the click has
+         already landed on the tile, so rebuilding cannot steal it. The
+         automatic path runs off a blur, which fires BEFORE the click,
+         and rebuilding there would destroy the tile mid-press. */
+      if(byHand){
+        S.explicit = true;
+        S.only = true;
+        draw();
+      } else {
+        mark();
+      }
     }
 
     function look(){
@@ -476,12 +511,12 @@
       if(!t){
         o.box.hidden = true;
         S.list = []; S.cover = null; S.key = ""; S.refused = false;
-        S.explicit = false; S.applied = false;
+        S.explicit = false; S.applied = false; S.only = false;
         return;
       }
       if(key === S.key) return;            /* nothing has changed */
       S.key = key;
-      S.refused = false; S.explicit = false; S.applied = false;
+      S.refused = false; S.explicit = false; S.applied = false; S.only = false;
       /* Kept so "use what I typed" has something to put back. */
       S.typed = { t:t, a:a };
       o.box.hidden = false;
@@ -518,6 +553,14 @@
       if(tile) take(Number(tile.getAttribute("data-ix")), true);
     });
 
+    /* Reopening the list. The choice already made stays outlined, so
+       this shows what else there was rather than undoing anything --
+       undoing is what "use what I typed" is for. */
+    if(o.more) o.more.addEventListener("click", function(){
+      S.only = false;
+      draw();
+    });
+
     if(o.mine) o.mine.addEventListener("click", function(){
       /* A decision, not a failed search, and the line underneath has to
          say which happened. It puts back the exact words that were
@@ -529,6 +572,7 @@
         if(o.author) o.author.value = S.typed.a;
       }
       S.list = []; S.cover = null; S.explicit = false; S.applied = false;
+      S.only = false;
       S.key = keyNow();
       draw();
     });
@@ -553,12 +597,14 @@
         clearTimeout(S.timer);
         S.list = []; S.ix = 0; S.cover = cover || null;
         S.key = ""; S.refused = false; S.explicit = false; S.applied = false;
+        S.only = false;
         o.box.hidden = true;
       },
       clear: function(){
         clearTimeout(S.timer);
         S.list = []; S.ix = 0; S.cover = null; S.key = "";
         S.refused = false; S.explicit = false; S.applied = false; S.typed = null;
+        S.only = false;
         o.box.hidden = true;
       },
     };
@@ -2753,23 +2799,23 @@
      answer is worse than none. */
   var pickReview = bookPicker({
     title: vTitle, author: vAuthor, box: $("coverpick"),
-    label: $("coverwhat"), list: $("covermatches"), mine: $("covermine"),
+    label: $("coverwhat"), list: $("covermatches"), mine: $("covermine"), more: $("covermore"),
   });
   var pickRec = bookPicker({
     title: $("rtitle"), author: $("rauthor"), box: $("recpick"),
-    label: $("recwhat"), list: $("recmatches"), mine: $("recmine"), loose: true,
+    label: $("recwhat"), list: $("recmatches"), mine: $("recmine"), more: $("recmore"), loose: true,
   });
   var pickJoinRead = bookPicker({
     title: $("wreadt"), author: $("wreada"), box: $("wreadpick"),
-    label: $("wreadwhat"), list: $("wreadmatches"), mine: $("wreadmine"), loose: true,
+    label: $("wreadwhat"), list: $("wreadmatches"), mine: $("wreadmine"), more: $("wreadmore"), loose: true,
   });
   var pickCardRead = bookPicker({
     title: $("cardreadt"), author: $("cardreada"), box: $("cardreadpick"),
-    label: $("cardreadwhat"), list: $("cardreadmatches"), mine: $("cardreadmine"), loose: true,
+    label: $("cardreadwhat"), list: $("cardreadmatches"), mine: $("cardreadmine"), more: $("cardreadmore"), loose: true,
   });
   var pickCardStart = bookPicker({
     title: $("cardstartt"), author: $("cardstarta"), box: $("cardstartpick"),
-    label: $("cardstartwhat"), list: $("cardstartmatches"), mine: $("cardstartmine"), loose: true,
+    label: $("cardstartwhat"), list: $("cardstartmatches"), mine: $("cardstartmine"), more: $("cardstartmore"), loose: true,
   });
 
   function removeItem(ownerUid, itemId){
