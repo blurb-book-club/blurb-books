@@ -153,34 +153,42 @@ export const REC = {
   opening: {
     /* They named this author, and the author has published.
 
-       This does not break the news. Richard Osman is on Kayleigh's
-       reader card, so Richard Osman's new one is the single book she
-       was always going to hear about without us; an email that leads
-       with it has spent its best line telling her something she knows.
-       The sentence mentions the release and moves straight to the part
-       that might be new.
+       Both author openings say the same sentence now. They used to
+       differ -- this one led on the release ("The new {author} is
+       out"), the other on what that author's readers go on to love --
+       and the difference was never the reader's: it was ours, about
+       which signal the engine had found.
 
-       The book itself still leads the cards. It is still the strongest
-       match on the card, and hiding it to avoid saying something she
-       may already know would cost her the better email to save the
-       sentence. {title} is no longer named here -- the preview line
-       and the first card both carry it. */
-    statedAuthorNew:  "The new {author} is out, and here is what else looked like yours.",
+       They stay separate keys rather than one, because they are still
+       two different claims and the day one should change it should be
+       changeable on its own.
+
+       NOTE. This sentence no longer says the new book is out, so the
+       first card's reason line has to. See ECHOES in recommend.mjs --
+       both author kinds were taken out of it when this changed, which
+       is what lets "{author}'s newest" appear on the card instead. */
+    statedAuthorNew:  "Since you love {author}, we think you’ll enjoy these "
+                    + "recommendations:",
 
     /* They named this author and there is nothing new from them, so
-       the email is built out of what that author's readers go on to
-       love. The claim here is strong and specific: only ever used for
-       an author sitting on their own reader card. */
-    statedAuthorNone: "You told us you’d read anything by {author}, so here’s "
-                    + "what their readers go on to love.",
+       the books come from what that author's readers go on to love.
+       The claim is the same either way and it is the honest one: they
+       put this author on their own card, so "since you love {author}"
+       is their words, not a guess. */
+    statedAuthorNone: "Since you love {author}, we think you’ll enjoy these "
+                    + "recommendations:",
 
     /* A book they named at sign-up, or one they gave five stars on
        their shelf. {title} is THEIR book, never the one being
        recommended. */
-    lovedBook:        "You loved {title}, so these looked like yours.",
+    lovedBook:        "You loved {title}, you might enjoy these",
 
-    /* Nothing author-shaped to go on, just the genres they ticked. */
-    genre:            "A few new arrivals from the shelves you said you read.",
+    /* Nothing author-shaped to go on, just the genres they ticked.
+       So the sentence claims nothing about an author, because there is
+       no author to claim anything about. It is the one opening that
+       names neither a book nor a writer, which is correct: the only
+       thing this reader has told us is which shelves they stand at. */
+    genre:            "Here are some book recommendations that are right up your alley",
 
     /* A reader card that produced nothing at all, so the email is the
        club's own favourites. It does not pretend to be personalised,
