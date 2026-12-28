@@ -355,6 +355,8 @@
       pickChosen = null;
       prev.appendChild(blankCover({ t: vTitle.value.trim() }));
       what.textContent = "No cover found for this one \u2014 it goes up with its title instead.";
+      /* Nothing to accept, so the label is not a button today. */
+      what.disabled = true;
       $("covernext").hidden = true;
       $("covernone").hidden = true;
       return;
@@ -363,6 +365,7 @@
     pickChosen = m.c;
     prev.appendChild(coverEl({ c:m.c, t:m.t }));
     what.textContent = m.t + (m.a ? " \u2014 " + m.a : "");
+    what.disabled = false;
     $("covernext").hidden = pickList.length < 2;
     $("covernone").hidden = false;
   }
@@ -377,6 +380,7 @@
     $("coverprev").textContent = "";
     $("coverprev").appendChild(blankCover({ t:ti }));
     $("coverwhat").textContent = "Looking for the cover\u2026";
+    $("coverwhat").disabled = true;
     $("covernext").hidden = true;
     $("covernone").hidden = true;
     findBooks(ti, au).then(function(list){
@@ -2550,6 +2554,33 @@
   if(vAuthor) vAuthor.addEventListener("input", coverSoon);
   if(vTitle)  vTitle.addEventListener("blur", lookForCover);
   if(vAuthor) vAuthor.addEventListener("blur", lookForCover);
+
+  /* Taking the match.
+
+     Until now the only thing this lookup could change was the jacket.
+     Somebody who typed "gatsby" got the right cover sitting above a
+     review filed under "gatsby" with no author at all -- and what goes
+     into the shelf is the typed string, so that review and somebody
+     else's "The Great Gatsby" are two different books to every part of
+     the site that reads them.
+
+     Pressing the match writes back what Open Library actually matched.
+     The author is only overwritten when there is one to write: a search
+     can return a title with no author_name, and blanking out a name the
+     writer typed themselves would be worse than leaving it alone. */
+  $("coverwhat").addEventListener("click", function(){
+    if(!pickList.length) return;
+    var m = pickList[pickIx % pickList.length];
+    if(m.t) vTitle.value = m.t;
+    if(m.a) vAuthor.value = m.a;
+    /* Those two fields just changed under the writer's hands, which to
+       the blur handler is indistinguishable from typing: it would look
+       the book up again and redraw, throwing away the choice that was
+       just made. Recording the new values as the ones already looked up
+       is what stops that. */
+    pickFor = vTitle.value.trim() + "\u0000" + vAuthor.value.trim();
+    drawPick();
+  });
 
   $("covernext").addEventListener("click", function(){
     if(!pickList.length) return;

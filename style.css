@@ -257,6 +257,17 @@ a{color:var(--ink)}
 .coverpick .cover{width:62px}
 .coverpick img.cover{height:93px;object-fit:cover;padding:0}
 .coverpick .btns{display:flex;gap:9px;flex-wrap:wrap}
+/* The book Open Library matched. It is a button because clicking it
+   fills in the two fields above -- but it is also the only place the
+   match is ever named, so while there is nothing to accept (still
+   looking, or nothing found) it is disabled and reads as the plain
+   label it used to be. Underlined only when it can be pressed: an
+   underline on dead text is a promise the page does not keep. */
+.bookmatch{display:block;width:100%;text-align:left;background:none;border:0;
+  padding:0;font:inherit;font-weight:800;font-size:.9rem;color:var(--ink-deep)}
+.bookmatch:not(:disabled){color:var(--ink);cursor:pointer;text-decoration:underline;
+  text-underline-offset:3px;text-decoration-color:var(--rule)}
+.bookmatch:not(:disabled):hover{color:var(--ink-deep);text-decoration-color:var(--ink-deep)}
 
 .shelf{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .shelf li{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;padding:13px 0 18px;
