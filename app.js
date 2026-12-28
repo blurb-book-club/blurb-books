@@ -267,7 +267,6 @@
      matches or refuse them all. */
 
   var coverCache = {};
-  var pickList = [], pickIx = 0, pickChosen = null, pickTimer = null, pickFor = "";
 
   function coverSrc(id, size){
     return "https://covers.openlibrary.org/b/id/" + encodeURIComponent(id)
@@ -348,42 +347,221 @@
       }, function(){ return []; });
   }
 
-  function drawPick(){
-    var prev = $("coverprev"), what = $("coverwhat");
-    prev.textContent = "";
-    if(!pickList.length){
-      pickChosen = null;
-      prev.appendChild(blankCover({ t: vTitle.value.trim() }));
-      what.textContent = "No cover found for this one \u2014 it goes up with its title instead.";
-      $("covernext").hidden = true;
-      $("covernone").hidden = true;
-      return;
-    }
-    var m = pickList[pickIx % pickList.length];
-    pickChosen = m.c;
-    prev.appendChild(coverEl({ c:m.c, t:m.t }));
-    what.textContent = m.t + (m.a ? " \u2014 " + m.a : "");
-    $("covernext").hidden = pickList.length < 2;
-    $("covernone").hidden = false;
+  /* The same search, one step more forgiving: when an author-qualified
+     search finds nothing, ask again on the title alone. A reader who
+     typed the author's name slightly wrong still gets their book.
+
+     It used to live beside the recommend form, which was the only thing
+     that used it. It belongs here now that four of the five pickers do. */
+  function findBooksLoose(title, author){
+    return findBooks(title, author).then(function(list){
+      if ((list && list.length) || !author) return list;
+      return findBooks(title, "");
+    });
   }
 
-  function lookForCover(){
-    var ti = vTitle.value.trim(), au = vAuthor.value.trim();
-    var key = ti + "\u0000" + au;
-    if(!ti){ $("coverpick").hidden = true; pickList = []; pickChosen = null; pickFor = ""; return; }
-    if(key === pickFor) return;              /* nothing has changed */
-    pickFor = key;
-    $("coverpick").hidden = false;
-    $("coverprev").textContent = "";
-    $("coverprev").appendChild(blankCover({ t:ti }));
-    $("coverwhat").textContent = "Looking for the cover\u2026";
-    $("covernext").hidden = true;
-    $("covernone").hidden = true;
-    findBooks(ti, au).then(function(list){
-      if(pickFor !== key) return;            /* they kept typing */
-      pickList = list; pickIx = 0;
-      drawPick();
+  /* ONE BOOK PICKER, FIVE PLACES.
+
+     A book gets typed in five pairs of fields: the review composer, the
+     recommend composer, the join form's "reading now", and both reader
+     card fields. They had three different behaviours between them --
+     the review form kept whatever was typed, the recommend form quietly
+     swapped in the match at submit, and the card fields looked a cover
+     up without ever saying so. Three answers to one question, and two
+     of them invisible.
+
+     This is the one answer. Every pair gets the same box: the matches
+     Open Library returned, the first one taken, the rest a press away,
+     and a way back to exactly what was typed.
+
+     WHAT IT GUARANTEES: the fields and what gets stored are the same
+     words. Nothing is substituted behind the form.
+
+     o.title / o.author  the two inputs
+     o.box               the container, hidden until there is something
+     o.label / o.list    the line of words, and where the tiles go
+     o.mine              "use what I typed"
+     o.loose             retry without the author when nothing is found
+                         (findBooksLoose; what the recommend form and
+                         the card fields have always done) */
+  function bookPicker(o){
+    /* A stub rather than null, so every caller can say picker.settle()
+       without first asking whether the markup for that one exists. */
+    if(!o.title || !o.box) return {
+      settle: function(){}, cover: function(){ return null; },
+      refused: function(){ return false; }, found: function(){ return false; },
+      hold: function(){}, clear: function(){},
+    };
+    var S = { list:[], ix:0, cover:null, key:"", refused:false,
+              typed:null, explicit:false, applied:false, timer:null };
+
+    function au(){ return o.author ? (o.author.value || "").trim() : ""; }
+    function ti(){ return (o.title.value || "").trim(); }
+    function keyNow(){ return ti() + "\u0000" + au(); }
+
+    /* Somebody is still working in here, so the fields are theirs. */
+    function busy(){
+      var el = document.activeElement;
+      return el === o.title || el === o.author ||
+             (o.box.contains && o.box.contains(el));
+    }
+
+    /* Only the outline moves. Rebuilding the tiles here would destroy
+       the one being clicked before the click landed on it -- a blur
+       fires first, and a blur is one of the things that calls this. */
+    function mark(){
+      var on = S.list.length ? S.ix % S.list.length : -1;
+      var tiles = o.list.querySelectorAll(".match");
+      Array.prototype.forEach.call(tiles, function(t, i){
+        var is = i === on;
+        t.classList.toggle("is-on", is);
+        t.setAttribute("aria-pressed", is ? "true" : "false");
+      });
+      S.cover = on < 0 ? null : S.list[on].c;
+    }
+
+    function draw(){
+      o.list.textContent = "";
+      if(!S.list.length){
+        S.cover = null;
+        o.label.textContent = S.refused
+          ? "Going up with the words you typed, and no jacket."
+          : "No match found \u2014 it goes up with the words you typed.";
+        if(o.mine) o.mine.hidden = true;
+        return;
+      }
+      o.label.textContent = "Is it one of these? Keep typing to narrow it down.";
+      S.list.forEach(function(m, i){
+        var tile = document.createElement("button");
+        /* Every one of these sits inside a form. */
+        tile.type = "button";
+        tile.className = "match";
+        tile.setAttribute("data-ix", i);
+        tile.appendChild(coverEl({ c:m.c, t:m.t, a:m.a }));
+        var t = document.createElement("span");
+        t.className = "mt"; t.textContent = m.t || "Untitled";
+        tile.appendChild(t);
+        if(m.a){
+          var a = document.createElement("span");
+          a.className = "ma"; a.textContent = m.a;
+          tile.appendChild(a);
+        }
+        o.list.appendChild(tile);
+      });
+      if(o.mine) o.mine.hidden = false;
+      mark();
+    }
+
+    /* Taking one. The author is only written when there is one to
+       write: a search can return a title with no author_name, and
+       blanking a name somebody typed is worse than leaving it. */
+    function take(i, byHand){
+      var m = S.list[i];
+      if(!m) return;
+      S.ix = i;
+      if(m.t) o.title.value = m.t;
+      if(m.a && o.author) o.author.value = m.a;
+      /* The fields just changed without anybody typing, which to the
+         blur handler is indistinguishable from typing. Recording them
+         as already looked up is what stops the search running again
+         and throwing the choice away. */
+      S.key = keyNow();
+      S.applied = true;
+      if(byHand) S.explicit = true;
+      mark();
+    }
+
+    function look(){
+      var t = ti(), a = au(), key = t + "\u0000" + a;
+      if(!t){
+        o.box.hidden = true;
+        S.list = []; S.cover = null; S.key = ""; S.refused = false;
+        S.explicit = false; S.applied = false;
+        return;
+      }
+      if(key === S.key) return;            /* nothing has changed */
+      S.key = key;
+      S.refused = false; S.explicit = false; S.applied = false;
+      /* Kept so "use what I typed" has something to put back. */
+      S.typed = { t:t, a:a };
+      o.box.hidden = false;
+      o.list.textContent = "";
+      o.label.textContent = "Looking this one up\u2026";
+      if(o.mine) o.mine.hidden = true;
+
+      (o.loose ? findBooksLoose : findBooks)(t, a).then(function(res){
+        if(S.key !== key) return;          /* they kept typing */
+        S.list = res || []; S.ix = 0;
+        draw();
+        /* Fill the fields in, but not out from under somebody mid-word:
+           if they are still in there, it waits for them to leave. */
+        if(S.list.length && !busy()) take(0, false);
+      });
+    }
+
+    o.title.addEventListener("input", function(){
+      clearTimeout(S.timer); S.timer = setTimeout(look, 600);
     });
+    if(o.author) o.author.addEventListener("input", function(){
+      clearTimeout(S.timer); S.timer = setTimeout(look, 600);
+    });
+
+    /* Leaving the fields settles whatever is outstanding. Synchronous
+       on purpose: pressing the form's own button blurs the field first,
+       so a deferred fill would land after the submit had read them. */
+    function leave(){ look(); settle(); }
+    o.title.addEventListener("blur", leave);
+    if(o.author) o.author.addEventListener("blur", leave);
+
+    o.list.addEventListener("click", function(e){
+      var tile = e.target.closest && e.target.closest("[data-ix]");
+      if(tile) take(Number(tile.getAttribute("data-ix")), true);
+    });
+
+    if(o.mine) o.mine.addEventListener("click", function(){
+      /* A decision, not a failed search, and the line underneath has to
+         say which happened. It puts back the exact words that were
+         typed -- which is the whole of the promise that nothing is
+         rewritten without a way out. */
+      S.refused = true;
+      if(S.typed){
+        o.title.value = S.typed.t;
+        if(o.author) o.author.value = S.typed.a;
+      }
+      S.list = []; S.cover = null; S.explicit = false; S.applied = false;
+      S.key = keyNow();
+      draw();
+    });
+
+    /* Called by every submit handler before it reads the fields. A form
+       sent with Enter never blurs anything, so without this the words
+       on screen and the words saved could still differ. */
+    function settle(){
+      if(S.refused || S.explicit || S.applied) return;
+      if(!S.list.length || busy()) return;
+      take(S.ix % S.list.length, false);
+    }
+
+    return {
+      settle: settle,
+      cover: function(){ return S.cover; },
+      refused: function(){ return S.refused; },
+      found: function(){ return S.list.length > 0; },
+      /* Editing an existing entry: keep the jacket it already had
+         rather than looking the same question up again. */
+      hold: function(cover){
+        clearTimeout(S.timer);
+        S.list = []; S.ix = 0; S.cover = cover || null;
+        S.key = ""; S.refused = false; S.explicit = false; S.applied = false;
+        o.box.hidden = true;
+      },
+      clear: function(){
+        clearTimeout(S.timer);
+        S.list = []; S.ix = 0; S.cover = null; S.key = "";
+        S.refused = false; S.explicit = false; S.applied = false; S.typed = null;
+        o.box.hidden = true;
+      },
+    };
   }
 
   /* Who you follow, and what they have been reading. Both are drawn
@@ -773,6 +951,21 @@
      never blocks the save and never fails it -- if Open Library is slow
      or has never heard of the book, it is stored without a jacket and
      the Phase 1 fallback cover draws the title and author instead. */
+  /* The jacket a picker is already showing, or the old silent lookup
+     when there is no picker answer to use.
+
+     coverFor has always quietly searched and taken the first result, so
+     these fields have had a cover chosen for them from the beginning --
+     nobody was ever shown which one, or given a way to say no. Now that
+     there is a box above the button, what it shows is what gets saved,
+     and a refusal means no jacket rather than a silent one. */
+  function coverFrom(picker, title, author, had){
+    var c = picker && picker.cover();
+    if (c) return Promise.resolve(String(c));
+    if (picker && picker.refused()) return Promise.resolve(null);
+    return coverFor(title, author, had);
+  }
+
   function coverFor(title, author, had){
     if (!title) return Promise.resolve(null);
     /* Unchanged book: keep the jacket it already had rather than
@@ -790,6 +983,9 @@
     var bio = ($("cardbio") ? $("cardbio").value : "").replace(/\s+/g, " ").trim();
     if (bio.length > BIO_MAX) bio = bio.slice(0, BIO_MAX);
 
+    /* Settle first: these are read by a button, and a button press
+       blurs nothing when the field was never focused. */
+    pickCardRead.settle(); pickCardStart.settle();
     var rt = ($("cardreadt")  ? $("cardreadt").value  : "").trim();
     var ra = ($("cardreada")  ? $("cardreada").value  : "").trim();
     var st = ($("cardstartt") ? $("cardstartt").value : "").trim();
@@ -811,8 +1007,8 @@
     var newUser = ($("cardusername") ? $("cardusername").value : "").trim().toLowerCase();
     var had = mine ? mine.b : null;
     Promise.all([
-      coverFor(rt, ra, had && had.reading),
-      coverFor(st, sa, had && had.starter)
+      coverFrom(pickCardRead,  rt, ra, had && had.reading),
+      coverFrom(pickCardStart, st, sa, had && had.starter)
     ]).then(function(covers){
       return saveCard({
         bio:              bio || null,
@@ -1184,6 +1380,7 @@
     wGenres = []; wAuthors = [];
     paintWelcomeAuthors();
     ["wreadt","wreada","wauthorin"].forEach(function(id){ if ($(id)) $(id).value = ""; });
+    if (pickJoinRead) pickJoinRead.clear();
     if ($("wmsg")) $("wmsg").textContent = "";
     location.hash = "#welcome";
   }
@@ -1192,6 +1389,7 @@
     var msg = $("wmsg"), save = $("wsave");
     if (!uid) { location.hash = "#blurb"; return; }
 
+    pickJoinRead.settle();
     var rt = ($("wreadt") ? $("wreadt").value : "").trim();
     var ra = ($("wreada") ? $("wreada").value : "").trim();
     if (!rt && ra) { if (msg) msg.textContent = "That needs a title, not just an author."; return; }
@@ -1204,7 +1402,7 @@
     if (save) save.disabled = true;
     if (msg) msg.textContent = "Saving…";
 
-    coverFor(rt, ra, null).then(function(cover){
+    coverFrom(pickJoinRead, rt, ra, null).then(function(cover){
       return saveCard({
         genres:           wGenres.length  ? wGenres.slice()  : null,
         fav_authors:      wAuthors.length ? wAuthors.slice() : null,
@@ -2467,9 +2665,7 @@
 
     /* Keep the jacket it already had rather than looking it up again:
        the writer chose it once, possibly rejecting others to get it. */
-    pickChosen = it.c || null;
-    pickList = []; pickIx = 0; pickFor = "";
-    $("coverpick").hidden = true;
+    pickReview.hold(it.c || null);
 
     composerMode();
     showComposerTab("review");
@@ -2481,8 +2677,7 @@
   function stopEditing(){
     editingReview = null;
     revForm.reset(); setStars(0);
-    pickList=[]; pickIx=0; pickChosen=null; pickFor="";
-    $("coverpick").hidden = true;
+    pickReview.clear();
     composerMode();
     revMsg.textContent = "";
   }
@@ -2492,6 +2687,10 @@
   revForm.addEventListener("submit",function(e){
     e.preventDefault();
     if(busy || !db || !uid || !mine) return;
+    /* Enter in a field submits without blurring it, so an outstanding
+       match would still be unapplied here and the words saved would not
+       be the words on screen. */
+    pickReview.settle();
     var t=vTitle.value.trim(), a=vAuthor.value.trim(), b=vBody.value.trim();
     if(!t){ revMsg.textContent="Which book?"; vTitle.focus(); return; }
     if(!stars){ revMsg.textContent="Give it a number of stars too."; starBtns[0].focus(); return; }
@@ -2518,14 +2717,15 @@
       item = items[ix];
       item.t = t; item.a = a; item.s = stars; item.b = b;
       item.ed = Date.now();
-      if (pickChosen) item.c = pickChosen; else delete item.c;
+      var cv = pickReview.cover();
+      if (cv) item.c = cv; else delete item.c;
     } else {
       item = { id: Date.now().toString(36)+Math.random().toString(36).slice(2,8),
                t:t, a:a, s:stars, b:b, at:Date.now() };
       /* Only when there is one. Every shelf shares a 60-item cap and one
          jsonb column, so an explicit null on every book with no jacket
          would be paid for forever. */
-      if(pickChosen) item.c = pickChosen;
+      if(pickReview.cover()) item.c = pickReview.cover();
       items.unshift(item);
       if(items.length>MAX_PER_SHELF) items.length=MAX_PER_SHELF;
     }
@@ -2543,25 +2743,33 @@
       }).then(function(){ busy=false; vSubmit.disabled=false; });
   });
 
-  /* Looking a cover up on every keystroke would be rude to Open Library
-     and useless to the writer, so it waits for a pause in the typing. */
-  function coverSoon(){ clearTimeout(pickTimer); pickTimer = setTimeout(lookForCover, 600); }
-  if(vTitle)  vTitle.addEventListener("input", coverSoon);
-  if(vAuthor) vAuthor.addEventListener("input", coverSoon);
-  if(vTitle)  vTitle.addEventListener("blur", lookForCover);
-  if(vAuthor) vAuthor.addEventListener("blur", lookForCover);
+  /* The five. Each pair of fields gets the same box and the same
+     bargain; nothing below here knows how the lookup works.
 
-  $("covernext").addEventListener("click", function(){
-    if(!pickList.length) return;
-    pickIx = (pickIx + 1) % pickList.length;
-    drawPick();
+     loose:true on four of them is the older, more forgiving search --
+     it drops the author and asks again when an author-qualified search
+     comes back empty. The review composer is the one that does not,
+     because there the author is usually right and a second, vaguer
+     answer is worse than none. */
+  var pickReview = bookPicker({
+    title: vTitle, author: vAuthor, box: $("coverpick"),
+    label: $("coverwhat"), list: $("covermatches"), mine: $("covermine"),
   });
-
-  $("covernone").addEventListener("click", function(){
-    /* A deliberate refusal, not a failed lookup: keep the row visible so
-       it is clear the choice was made, and stop offering alternatives. */
-    pickList = []; pickChosen = null;
-    drawPick();
+  var pickRec = bookPicker({
+    title: $("rtitle"), author: $("rauthor"), box: $("recpick"),
+    label: $("recwhat"), list: $("recmatches"), mine: $("recmine"), loose: true,
+  });
+  var pickJoinRead = bookPicker({
+    title: $("wreadt"), author: $("wreada"), box: $("wreadpick"),
+    label: $("wreadwhat"), list: $("wreadmatches"), mine: $("wreadmine"), loose: true,
+  });
+  var pickCardRead = bookPicker({
+    title: $("cardreadt"), author: $("cardreada"), box: $("cardreadpick"),
+    label: $("cardreadwhat"), list: $("cardreadmatches"), mine: $("cardreadmine"), loose: true,
+  });
+  var pickCardStart = bookPicker({
+    title: $("cardstartt"), author: $("cardstarta"), box: $("cardstartpick"),
+    label: $("cardstartwhat"), list: $("cardstartmatches"), mine: $("cardstartmine"), loose: true,
   });
 
   function removeItem(ownerUid, itemId){
@@ -3539,56 +3747,6 @@
      What it finds is offered, never applied: a title-only search for
      "Chess" returns Bobby Fischer, not Zweig, so a page that quietly
      corrected it would be confidently wrong. */
-  var recList = [], recIx = 0, recPicked = null, recFor = "", recTimer = null, recOwn = false;
-
-  function findBooksLoose(title, author){
-    return findBooks(title, author).then(function(list){
-      if ((list && list.length) || !author) return list;
-      return findBooks(title, "");
-    });
-  }
-
-  function drawRecPick(){
-    var box = $("recpick"), prev = $("recprev"), what = $("recwhat");
-    if (!box) return;
-    prev.textContent = "";
-    box.hidden = false;
-
-    if (recOwn || !recList.length) {
-      recPicked = null;
-      prev.appendChild(blankCover({ t: ($("rtitle").value || "").trim() }));
-      what.textContent = recList.length
-        ? "Going up exactly as you typed it."
-        : "No book found by that name. Check the spelling \u2014 or press Recommend again to add it as typed.";
-      $("recnext").hidden = !recList.length;
-      $("recmine").hidden = true;
-      return;
-    }
-
-    var m = recList[recIx % recList.length];
-    recPicked = m;
-    prev.appendChild(coverEl({ c:m.c, t:m.t }));
-    what.textContent = m.t + (m.a ? " \u2014 " + m.a : "");
-    $("recnext").hidden = recList.length < 2;
-    $("recmine").hidden = false;
-  }
-
-  function lookUpRec(){
-    var t = ($("rtitle").value || "").trim(), a = ($("rauthor").value || "").trim();
-    var key = t + "\u0000" + a;
-    if (!t) { $("recpick").hidden = true; recList = []; recPicked = null; recFor = ""; return; }
-    if (key === recFor) return;
-    recFor = key; recOwn = false;
-    findBooksLoose(t, a).then(function(list){
-      if (recFor !== key) return;          /* they kept typing */
-      recList = list || []; recIx = 0;
-      drawRecPick();
-    });
-  }
-  function recSoon(){ clearTimeout(recTimer); recTimer = setTimeout(lookUpRec, 600); }
-
-  if ($("rtitle"))  $("rtitle").addEventListener("input", recSoon);
-  if ($("rauthor")) $("rauthor").addEventListener("input", recSoon);
   /* The counter only speaks up near the limit. A number that sits there
      from the first keystroke reads as a target to fill. */
   if ($("rwhy")) $("rwhy").addEventListener("input", function(){
@@ -3598,13 +3756,6 @@
       ? left + (left === 1 ? " character left" : " characters left")
       : "";
   });
-  if ($("recnext")) $("recnext").addEventListener("click", function(){
-    recOwn = false; recIx++; drawRecPick();
-  });
-  if ($("recmine")) $("recmine").addEventListener("click", function(){
-    recOwn = true; drawRecPick();
-  });
-
   /* ---------- review, or just a recommendation ----------
      One box under your shelf, two things it can be. Switching is a
      display change and nothing else: whatever is half-typed in the
@@ -3656,26 +3807,33 @@
   if(recForm) recForm.addEventListener("submit", function(e){
     e.preventDefault();
     var msg = $("recmsg"), btn = $("recbtn");
+    /* Settle first, then read: Enter submits without blurring, and the
+       words saved have to be the words on screen. */
+    pickRec.settle();
     var t = ($("rtitle").value || "").trim(), a = ($("rauthor").value || "").trim();
     if(!uid){ msg.textContent = "Sign in first."; return; }
     if(!t){ msg.textContent = "Which book?"; $("rtitle").focus(); return; }
     if(!a){ msg.textContent = "And who wrote it? The author is what keeps two people recommending the same book from becoming two books."; $("rauthor").focus(); return; }
     if(recBusy) return;
 
-    /* What actually gets stored: the match when one was accepted, the
-       typed text when it was not. Two people who accept the same match
-       store the same words, which is the point. */
-    var useT = (recPicked && !recOwn) ? recPicked.t : t;
-    var useA = (recPicked && !recOwn) ? (recPicked.a || a) : a;
-    var cover = (recPicked && !recOwn && recPicked.c) ? String(recPicked.c) : null;
+    /* No substitution any more. The picker has already put the match
+       into the fields, so these two ARE the match -- or they are what
+       somebody typed and kept on purpose. Either way the form says what
+       the database is about to be told, which is the thing the old
+       swap-at-submit could not promise.
 
-    /* Nothing found and not yet confirmed: say so and let the next
-       press mean "yes, really". Obscure books exist; so do typos, and
-       this costs one press to tell them apart. */
-    if (!recPicked && !recOwn) {
-      recOwn = true;
-      drawRecPick();
+       Two people who take the same match still store the same words,
+       which was the point of that swap. */
+    var useT = t, useA = a;
+    var cover = pickRec.cover() ? String(pickRec.cover()) : null;
+
+    /* Nothing found and not yet confirmed: say so and let the next press
+       mean "yes, really". Obscure books exist; so do typos, and this
+       costs one press to tell them apart. */
+    if (!pickRec.found() && !pickRec.refused()) {
       msg.textContent = "No book found by that name. Check the spelling, or press Recommend it again to add it as you typed it.";
+      /* Marks it refused, so the next press goes through. */
+      if ($("recmine")) $("recmine").click();
       return;
     }
 
@@ -3703,7 +3861,7 @@
           ? "Added as " + useT + " \u2014 " + useA + "."
           : "Added. Thank you.";
         recForm.reset();
-        recList = []; recPicked = null; recFor = ""; recOwn = false;
+        pickRec.clear();
         $("recpick").hidden = true;
         setTimeout(function(){ if(msg.textContent.indexOf("Added") === 0) msg.textContent = ""; }, 5000);
         return loadRecs();

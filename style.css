@@ -257,6 +257,29 @@ a{color:var(--ink)}
 .coverpick .cover{width:62px}
 .coverpick img.cover{height:93px;object-fit:cover;padding:0}
 .coverpick .btns{display:flex;gap:9px;flex-wrap:wrap}
+/* Every match at once, which the single-cover grid above cannot hold.
+   Only the review picker takes .many -- #recpick still shows one book,
+   and both wear .coverpick. */
+.coverpick.many{display:block}
+/* Flex with a fixed tile width rather than a grid of 1fr columns: auto
+   columns stretch to fill the row, so three matches would come back
+   twice the size of five and the box would change shape as somebody
+   typed. Wrapping is what keeps all five on screen without a scrollbar
+   on a phone -- three to a row, two rows, nothing hidden. */
+.matches{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.match{width:98px;display:grid;gap:5px;justify-items:center;text-align:center;
+  font:inherit;background:none;border:2.5px solid transparent;border-radius:11px;
+  padding:8px 5px;cursor:pointer}
+.match img.cover,.match .cover{width:54px;height:81px;object-fit:cover;padding:0;
+  border-radius:3px;font-size:.52rem}
+.match .mt{font-weight:800;font-size:.76rem;line-height:1.25;color:var(--ink-deep);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Two lines, so "F. Scott Fitzgerald" wraps instead of becoming
+   "F. Scott..." -- the author is half of how you tell editions apart. */
+.match .ma{font-size:.71rem;line-height:1.2;color:var(--muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.match:hover{border-color:var(--rule);background:var(--ink-soft)}
+.match.is-on{border-color:var(--ink);background:var(--ink-soft)}
 
 .shelf{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .shelf li{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;padding:13px 0 18px;
