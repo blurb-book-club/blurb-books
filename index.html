@@ -114,6 +114,14 @@
           <input class="field" id="wreada" type="text" maxlength="80" placeholder="Author"
                  aria-label="Author of the book you are reading now">
         </div>
+        <div class="coverpick many" id="wreadpick" hidden>
+          <span class="flabel" id="wreadwhat" style="margin:0"></span>
+          <div class="matches" id="wreadmatches"></div>
+          <div class="btns" style="margin-top:11px">
+            <button class="btn ghost" type="button" id="wreadmine"
+              style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
+          </div>
+        </div>
       </div>
 
       <div class="row" style="justify-content:space-between;align-items:center">
@@ -378,8 +386,8 @@
             <span class="flabel" id="coverwhat" style="margin:0"></span>
             <div class="matches" id="covermatches"></div>
             <div class="btns" style="margin-top:11px">
-              <button class="btn ghost" type="button" id="covernone"
-                style="padding:8px 16px;font-size:.78rem" hidden>none of these</button>
+              <button class="btn ghost" type="button" id="covermine"
+                style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
             </div>
           </div>
 
@@ -426,16 +434,12 @@
              silently -- a title-only search for "Chess" returns Bobby
              Fischer, not Zweig, and a page that quietly corrected that
              would be confidently wrong. -->
-        <div class="coverpick" id="recpick" style="grid-column:1/-1" hidden>
-          <div id="recprev"></div>
-          <div class="stack" style="gap:7px">
-            <span class="flabel" id="recwhat" style="margin:0"></span>
-            <div class="btns">
-              <button class="btn ghost" type="button" id="recnext"
-                style="padding:8px 16px;font-size:.78rem" hidden>not this one?</button>
-              <button class="btn ghost" type="button" id="recmine"
-                style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
-            </div>
+        <div class="coverpick many" id="recpick" style="grid-column:1/-1" hidden>
+          <span class="flabel" id="recwhat" style="margin:0"></span>
+          <div class="matches" id="recmatches"></div>
+          <div class="btns" style="margin-top:11px">
+            <button class="btn ghost" type="button" id="recmine"
+              style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
           </div>
         </div>
 
@@ -829,6 +833,14 @@
         <input class="field" id="cardreada" type="text" maxlength="80" placeholder="Author"
                aria-label="Author of the book you are reading now">
       </div>
+      <div class="coverpick many" id="cardreadpick" hidden>
+        <span class="flabel" id="cardreadwhat" style="margin:0"></span>
+        <div class="matches" id="cardreadmatches"></div>
+        <div class="btns" style="margin-top:11px">
+          <button class="btn ghost" type="button" id="cardreadmine"
+            style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
+        </div>
+      </div>
     </div>
 
     <div class="stack" style="gap:8px">
@@ -838,6 +850,14 @@
                aria-label="Title of the book that made you a reader">
         <input class="field" id="cardstarta" type="text" maxlength="80" placeholder="Author"
                aria-label="Author of the book that made you a reader">
+      </div>
+      <div class="coverpick many" id="cardstartpick" hidden>
+        <span class="flabel" id="cardstartwhat" style="margin:0"></span>
+        <div class="matches" id="cardstartmatches"></div>
+        <div class="btns" style="margin-top:11px">
+          <button class="btn ghost" type="button" id="cardstartmine"
+            style="padding:8px 16px;font-size:.78rem" hidden>use what I typed</button>
+        </div>
       </div>
     </div>
 
