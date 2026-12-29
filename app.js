@@ -815,6 +815,11 @@
      reading them. */
   var FEED_SHOWN = 3;
 
+  /* Two on Beyond the Blurb, not one. A single review reads as an
+     example of what a review is; two read as the start of a wall,
+     which is what the button underneath then offers to show you. */
+  var TEASE_SHOWN = 2;
+
   function paintFeed(who){
     var wrap = $("pfeedwrap"), box = $("pfeed");
     if (!box || !wrap) return;
@@ -2394,9 +2399,19 @@
       if(latest){
         latest.textContent = "";
         if(all.length){
-          var tease = buildCard(all[0], ps);
-          tease.classList.add("teasecard");
-          latest.appendChild(tease);
+          var tease = all.slice(0, TEASE_SHOWN);
+          tease.forEach(function(t){
+            var c = buildCard(t, ps);
+            c.classList.add("teasecard");
+            latest.appendChild(c);
+          });
+
+          /* Wired exactly like the wall, so a card here opens the
+             review. Until now this was the one place on the site where
+             a review could be read but not opened, which meant the
+             thumbs up -- which lives inside the opened review -- could
+             be seen here and never pressed. */
+          wireWall(latest, ps, tease);
 
           /* Three lines of the review, not half the card. Halving the
              card measured the wrong thing: the jacket and the title
