@@ -900,6 +900,26 @@
   </div>
 </dialog>
 
+<!-- The thumbs up, drawn once and referenced wherever it appears.
+     Same idiom as the account and Instagram icons further up: a 24x24
+     box, a 2px stroke in currentColor, nothing filled.
+
+     The fill comes from a custom property rather than being set on the
+     shapes, because a <use> builds a shadow tree that a descendant
+     selector cannot reach into -- a custom property inherits across
+     that boundary, a rule like ".agree .shape{fill:...}" does not. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="thumbup">
+      <rect x="2.5" y="11" width="4.9" height="10" rx="2.45"
+            fill="var(--tufill,none)" stroke="currentColor" stroke-width="2"/>
+      <path d="M8.6 12 12 4.3a1.1 1.1 0 0 1 1.05-.65 2.6 2.6 0 0 1 2.5 3.3L14.7 10.4h3.9a2.4 2.4 0 0 1 2.34 2.95l-1.2 5.3A2.9 2.9 0 0 1 16.9 21H8.6Z"
+            fill="var(--tufill,none)" stroke="currentColor" stroke-width="2"
+            stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+  </defs>
+</svg>
+
 <dialog id="readbox" aria-labelledby="readtitle">
   <div class="readtop">
     <h2 class="h3" id="readtitle"></h2>
