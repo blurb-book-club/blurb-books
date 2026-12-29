@@ -171,6 +171,16 @@
   var followers  = {};     /* uid -> how many people follow them */
   var followedBy = {};     /* uid -> [ids of the people who follow them] */
 
+  /* Agreeing with a review. Keyed by the review's own id -- the one the
+     client wrote into the shelf item -- because a review is an object
+     inside shelves.items and has no row of its own to key on.
+     likesOn stays false until review_likes actually answers, so a site
+     whose migration has not been run yet simply shows no thumbs
+     rather than a button that fails every time it is pressed. */
+  var likes   = {};        /* review id -> how many people agree */
+  var iAgree  = {};        /* review id -> true, when I am one of them */
+  var likesOn = false;
+
   /* Built into fresh locals and swapped in at the end, never mutated in
      place.
 
@@ -184,6 +194,7 @@
      The counter guards the other half: a slow response that lands after
      a newer one is dropped rather than allowed to overwrite it. */
   var followSeq = 0;
+  var likeSeq   = 0;
   function loadFollows(){
     var mine = ++followSeq;
     return SB.from("follows").select("follower_id,followee_id").then(function(res){
@@ -249,6 +260,154 @@
     b.addEventListener("click", function(){
       b.disabled = true;
       setFollow(who, !on);
+    });
+    return b;
+  }
+
+  /* ================= AGREEING WITH A REVIEW =================
+     A thumbs up is a follow by another name: a row that exists or does
+     not, readable by everyone, writable only by the person pressing
+     it. So it is built the same way, and for the same reasons.
+
+     What is different is what it points at. A follow names a member,
+     and a member is a row. A review is an object inside somebody's
+     items array, so the only handle it has is the id the client gave
+     it when it was written -- which is why every count here is keyed
+     on a string rather than on anything the database can enforce. */
+
+  function loadLikes(){
+    var mine = ++likeSeq;
+    return SB.from("review_likes").select("review_id,liker_id").then(function(res){
+      if (mine !== likeSeq) return;
+      /* A missing table is not an error worth showing anybody. Until
+         the migration is run this select fails, and a review with no
+         thumbs up looks exactly like one nobody has pressed yet. */
+      if (res.error) { likesOn = false; return; }
+      var n = {}, me = {};
+      (res.data || []).forEach(function(r){
+        n[r.review_id] = (n[r.review_id] || 0) + 1;
+        if (uid && r.liker_id === uid) me[r.review_id] = true;
+      });
+      likes = n; iAgree = me; likesOn = true;
+    }, function(){ likesOn = false; });
+  }
+
+  function setLike(id, author, on){
+    if (!uid || !id || !author || author === uid) return Promise.resolve();
+    /* Shown as done before the database agrees, exactly like a follow:
+       it is small, it is reversible, and waiting on a round trip to
+       fill in a thumb makes the dialog feel broken. If the write
+       fails, the reload below puts the count back. */
+    if (on) iAgree[id] = true; else delete iAgree[id];
+    likes[id] = Math.max(0, (likes[id] || 0) + (on ? 1 : -1));
+    render();
+
+    var q = on
+      ? SB.from("review_likes").insert({ review_id:id, author_id:author, liker_id:uid })
+      : SB.from("review_likes").delete().eq("review_id", id).eq("liker_id", uid);
+
+    return q.then(function(res){
+      if (res && res.error) throw res.error;
+    }, function(err){
+      revNote.textContent = failMsg(err);
+      return loadLikes().then(function(){ render(); });
+    });
+  }
+
+  /* The thumb itself. Drawn once in index.html and referenced here, so
+     a wall of twenty reviews carries one copy of the path instead of
+     twenty. createElementNS, not innerHTML: an <svg> built by the HTML
+     parser inside a div is not an SVG element and renders as nothing. */
+  function thumbEl(){
+    var NS = "http://www.w3.org/2000/svg";
+    var s = document.createElementNS(NS, "svg");
+    s.setAttribute("class", "tu");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("aria-hidden", "true");
+    s.setAttribute("focusable", "false");
+    var u = document.createElementNS(NS, "use");
+    /* href rather than xlink:href: the latter is deprecated, and every
+       browser this site supports has taken the plain one for years. */
+    u.setAttribute("href", "#thumbup");
+    s.appendChild(u);
+    return s;
+  }
+
+  /* What goes on a card: the count, and nothing to press. The wall was
+     deliberately stripped back to a book, an opinion and a name, and
+     the whole card is already the button that opens the review. */
+  function agreeCount(it){
+    if (!likesOn || !it || !it.id) return null;
+    var n = likes[it.id] || 0;
+    if (!n) return null;                 /* nobody yet: say nothing at all */
+    var w = document.createElement("span");
+    w.className = "agreecount";
+    w.appendChild(thumbEl());
+    var t = document.createElement("span");
+    t.textContent = String(n);
+    w.appendChild(t);
+    w.setAttribute("aria-label",
+      n === 1 ? "1 person agrees with this review"
+              : n + " people agree with this review");
+    return w;
+  }
+
+  /* What goes in the opened review: the thumb you can actually press. */
+  function agreeBtn(r){
+    if (!likesOn) return null;
+    var it = r && r.it;
+    if (!it || !it.id) return null;      /* written before items carried ids */
+
+    /* The two callers disagree about where the author's id lives --
+       one passes it as uid, the other as id -- so both are read. */
+    var author = (r.uid || r.id) || null;
+    if (!author) return null;
+
+    /* Signed out: the count still shows, and pressing it goes to the
+       join form. The same offer "Sign in to follow" makes elsewhere. */
+    if (!uid) {
+      var a = document.createElement("a");
+      a.className = "agree";
+      a.href = "#join";
+      a.appendChild(thumbEl());
+      var an = document.createElement("span");
+      an.className = "n";
+      an.textContent = (likes[it.id] || 0) ? String(likes[it.id]) : "";
+      a.appendChild(an);
+      a.setAttribute("aria-label", "Sign in to agree with this review");
+      return a;
+    }
+
+    /* Your own review. The database refuses it, and an offer that
+       cannot be taken is clutter, so it reads as a count. */
+    if (author === uid) return agreeCount(it);
+
+    var b   = document.createElement("button");
+    b.type  = "button";
+    b.className = "agree";
+    var num = document.createElement("span");
+    num.className = "n";
+    b.appendChild(thumbEl());
+    b.appendChild(num);
+
+    /* Repainted in place rather than rebuilt, so the button keeps
+       keyboard focus when it is pressed. */
+    function paint(){
+      var on = !!iAgree[it.id];
+      var n  = likes[it.id] || 0;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      num.textContent = n ? String(n) : "";
+      /* There is no word on this button, so the label has to carry
+         the whole meaning for anyone not looking at it. */
+      b.setAttribute("aria-label",
+        (on ? "You agree with this review. " : "Agree with this review. ")
+        + (n ? (n === 1 ? "1 so far." : n + " so far.") : "Nobody yet."));
+    }
+    paint();
+
+    b.addEventListener("click", function(){
+      setLike(it.id, author, !iAgree[it.id]).then(paint, paint);
+      paint();                           /* ahead of the round trip */
     });
     return b;
   }
@@ -703,6 +862,8 @@
       nm.appendChild(document.createTextNode("\u2014 "));
       nm.appendChild(memberLink(r.b));
       by.appendChild(nm);
+      var fc = agreeCount(r.it);
+      if (fc) by.appendChild(fc);
       card.appendChild(by);
 
       /* The same way in as the wall: the whole review in the dialog,
@@ -2194,6 +2355,9 @@
       nm.appendChild(memberLink(r.b));
       by.appendChild(nm);
 
+      var ac = agreeCount(r.it);
+      if (ac) by.appendChild(ac);
+
       /* Said out loud rather than hidden. A review that changed after
          people read it should admit as much. */
       if(r.it.ed){
@@ -2348,11 +2512,13 @@
        Opening a review is already the act of taking an interest in the
        book, so this is where the offer belongs. Same button, one click
        further in, and the wall stays quiet. */
-    var want = wantBtn(r.it.t, r.it.a, r.it.c);
-    if (want) {
+    var agree = agreeBtn(r);
+    var want  = wantBtn(r.it.t, r.it.a, r.it.c);
+    if (agree || want) {
       var wrow = document.createElement("div");
       wrow.className = "row";
-      wrow.appendChild(want);
+      if (agree) wrow.appendChild(agree);
+      if (want)  wrow.appendChild(want);
       body.appendChild(wrow);
     }
 
@@ -3027,6 +3193,7 @@
       paintPoll();
       if (VIEWING) paintUser();
       loadFollows().then(function(){ paintShelf(); render(); if (VIEWING) paintUser(); });
+      loadLikes().then(function(){ render(); });
     }, function(err){
       loading = false; ready = true;
       revNote.textContent = failMsg(err);
@@ -3100,6 +3267,8 @@
           function(){ loadWant(); })
       .on("postgres_changes", { event:"*", schema:"public", table:"club_reads" },
           function(){ loadClubReads(); })
+      .on("postgres_changes", { event:"*", schema:"public", table:"review_likes" },
+          function(){ loadLikes().then(function(){ render(); }); })
       .subscribe();
   } catch (e) {}
 

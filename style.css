@@ -462,6 +462,56 @@ textarea.field{resize:vertical;min-height:112px;line-height:1.55;border-radius:1
 .xbtn{appearance:none;-webkit-appearance:none;background:none;border:0;cursor:pointer;font:inherit;
   font-size:.8rem;font-weight:800;color:var(--muted);text-decoration:underline;padding:4px 0;margin-left:auto}
 .xbtn:hover{color:var(--ink)}
+
+/* ---------- agreeing with a review ----------
+
+   The thumb is drawn in the same idiom as the two icons this site
+   already has -- a 24x24 box, a 2px stroke in currentColor, nothing
+   filled -- so it belongs to the same hand rather than arriving from
+   somebody's icon set. The path lives once in index.html and every
+   thumb on the page is a <use> of it. */
+.tu{width:22px;height:22px;display:block;flex:none}
+
+/* On a card: the thumb and a number, and no way to press either. The
+   wall was stripped back to a book, an opinion and a name on purpose,
+   and the whole card is already the button that opens the review. */
+.agreecount{display:inline-flex;align-items:center;gap:6px;
+  font-size:.84rem;font-weight:800;color:var(--muted)}
+.agreecount .tu{width:17px;height:17px}
+
+/* In an opened review: the thumb on its own, with no drawn blob around
+   it. The buttons on this site are loud by design, and a loud one
+   beside "Want to read" made two shouts inside a box whose whole job
+   is to be read.
+
+   The padding is the hit area -- 24px of icon inside 10px of padding
+   is 44px tall, the smallest a finger should be asked to find -- and
+   the negative margin pulls that padding back out so the thumb still
+   lines up with the text above it. */
+.agree{appearance:none;-webkit-appearance:none;background:none;border:0;
+  font:inherit;font-weight:800;color:var(--ink);cursor:pointer;
+  text-decoration:none;
+  display:inline-flex;align-items:center;gap:9px;
+  padding:10px 12px;margin-left:-12px;border-radius:12px;
+  transition:background-color .15s ease,color .15s ease}
+.agree .tu{width:24px;height:24px}
+.agree .n{font-variant-numeric:tabular-nums;font-size:.95rem}
+
+/* Hover and focus are the only moments anything is drawn behind it, so
+   the thumb reads as pressable without carrying a box around all day. */
+.agree:hover{background-color:var(--ink-soft);color:var(--ink-deep)}
+.agree:focus-visible{outline:2.5px solid var(--rule);outline-offset:1px}
+
+/* Pressed: the thumb fills with the one accent this site has. With no
+   blob behind it the fill is the whole signal now, which is why it had
+   to be the yellow and not another shade of the blue -- at 24px two
+   blues do not read apart.
+
+   A <use> builds a shadow tree, and a descendant selector cannot reach
+   inside it: .agree[aria-pressed="true"] .shape{fill:...} silently does
+   nothing at all. A custom property DOES inherit across that boundary,
+   so the shapes read their fill from --tufill and the button sets it. */
+.agree[aria-pressed="true"]{--tufill:var(--hi);color:var(--ink-deep)}
 .empty{font-family:var(--hand);font-size:1.45rem;color:var(--ink);line-height:1.3}
 .subhead{font-family:var(--display);font-size:clamp(1.4rem,3.6vw,1.95rem);line-height:1.05;color:var(--ink)}
 
